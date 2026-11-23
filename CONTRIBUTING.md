@@ -26,7 +26,7 @@ Requirements: Node 18 or later.
 npm install
 npm run build    # src/ → dist/ (WebAssembly module + JavaScript wrapper)
 npm test         # all the tests, on dist/
-npm run serve    # demo on http://127.0.0.1:8000
+npm run serve    # examples on http://127.0.0.1:8000/examples/
 ```
 
 - The engine is in `src/assembly/` (AssemblyScript), the public API in `src/njwsql.js`.

@@ -1,0 +1,50 @@
+# Publishes the examples on GitHub Pages (https://pchiodi.github.io/njwsql/) on every push to main.
+# The site contains examples/ and dist/ with the same layout as the repository, plus a root page that
+# redirects to examples/. Pages must be set to "Source: GitHub Actions" in Settings → Pages.
+# The job runs only when the repository is public.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the site (examples + dist)
+        run: |
+          mkdir -p _site
+          cp -r examples dist _site/
+          cat > _site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+          <meta charset="utf-8">
+          <title>njwsql</title>
+          <meta http-equiv="refresh" content="0; url=examples/">
+          </head>
+          <body><a href="examples/">njwsql examples</a></body>
+          </html>
+          EOF
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

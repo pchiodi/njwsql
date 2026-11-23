@@ -62,13 +62,15 @@ for every join and grouping. njwsql replaces them with one declarative query, an
 
 ## Demo
 
-`index.html` is an interactive demo on a small library database (1,000 books, 400 members, 3,000 loans,
-all made up): click an example to run it and see the rows and the time. Debug is on, so the browser console
-shows the timing of every query phase. Serve the folder over HTTP and open it:
+`examples/index.html` is an interactive demo on a small library database (1,000 books, 400 members, 3,000 loans,
+all made up): click an example to run it and see the rows, the time and the row statistics. Debug is on, so the
+browser console shows the timing of every query phase.
+
+Try it online at https://pchiodi.github.io/njwsql/, or run it locally:
 
 ```sh
 npm install
-npm run serve      # http://127.0.0.1:8000
+npm run serve      # http://127.0.0.1:8000/examples/
 ```
 
 ## Getting started
@@ -222,7 +224,7 @@ Any browser with WebAssembly, `TextEncoder` and ES2018: current Chrome, Edge, Fi
 npm install
 npm run build        # src/ → dist/njwsql.wasm, .js, .min.js, .mjs, .cjs
 npm test             # runs the test cases (test/cases.mjs) on dist/, and import / require of the package
-npm run demo-data    # regenerates demo/data.js (deterministic)
+npm run demo-data    # regenerates examples/data.js (deterministic)
 ```
 
 ```
@@ -230,7 +232,7 @@ dist/            build output (committed, ready to use)
 src/assembly/    query engine in AssemblyScript (compiled to WebAssembly)
 src/njwsql.js    JavaScript wrapper: public API, validation, dates, storage, debug
 test/            test cases, expected results, test data
-demo/            demo database
+examples/        interactive demo and its database
 docs/            internals
 ```
 

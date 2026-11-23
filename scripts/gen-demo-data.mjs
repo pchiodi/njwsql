@@ -2,7 +2,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Generates demo/data.js: configuration + data of the "library" demo database,
+// Generates examples/data.js: configuration + data of the "library" demo database,
 // to pass to $JDB.set( demoData ). All the data is made up.
 //
 //  - the first rows of every table are written by hand (stable IDs, used by the example queries)
@@ -14,7 +14,7 @@ import fs from 'node:fs';
 
 const [BOOKS = 1000, AUTHORS = 80, MEMBERS = 400, LOANS = 3000] = process.argv.slice(2).map(Number);
 const TODAY = new Date('2026-11-20T00:00:00Z');	// reference date for open/overdue loans
-const OUT = 'demo/data.js';
+const OUT = 'examples/data.js';
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 // deterministic PRNG (mulberry32)

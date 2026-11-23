@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/): until version 1.0.0 the API may still change.
 
+## [Unreleased]
+
+### Changed
+
+- The demo moved from `index.html` and `demo/` to `examples/` (`examples/index.html`, `examples/data.js`).
+- The examples are published on GitHub Pages by a GitHub Action (`.github/workflows/pages.yml`).
+
 ## [0.1.0] - 2026-11-23
 
 First public release.
@@ -26,4 +33,5 @@ First public release.
 - Interactive demo (`index.html`) on a sample library database.
 - Error messages with a code (`JS-0040xx`) for every invalid query.
 
+[Unreleased]: https://github.com/pchiodi/njwsql/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/pchiodi/njwsql/releases/tag/v0.1.0
