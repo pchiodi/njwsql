@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/): until version 1.0.0 the API may still change.
+
+## [0.1.0] - 2026-11-23
+
+First public release.
+
+### Added
+
+- `njwsqlService` class: SQL-like queries on in-memory JavaScript tables (arrays of objects).
+- Commands `select`, `selectrow`, `update` (also insert) and `delete`.
+- Query syntax: cross joins, `LEFT [OUTER] JOIN` and `[INNER] JOIN … ON` (up to 6 tables), `*` and `table.*`,
+  aliases, `CONCAT`, `COUNT`, `SUM`, `MAX`, `MIN`, `RAND`, `WHERE` with `= <> != > >= < <=`, `LIKE`, `NOT LIKE`,
+  `IN`, `NOT IN`, `IS [NOT] NULL`, `AND`, `OR`, `NOT` and brackets, `GROUP BY`, `ORDER BY` (stable), `LIMIT`.
+- Column types `primary`, `int`, `number`, `string`, `date`, `dateTime`, `json`, with value checks on insert
+  and update and date formatting on output.
+- Query engine written in AssemblyScript and compiled to WebAssembly: compiled queries, column storage, hash
+  indexes for joins and equality filters, streaming aggregation, top-K selection for `ORDER BY` + `LIMIT`.
+- Optional storage of the tables in `localStorage` (browser).
+- Debug logs (phase timings, row statistics, tables) printed in the console or passed to a function.
+- Builds: classic script (`dist/njwsql.js`, `dist/njwsql.min.js`), ES module (`dist/njwsql.mjs`) and CommonJS
+  (`dist/njwsql.cjs`), with the WebAssembly module embedded. Works in the browser and in Node 18 or later.
+- Interactive demo (`index.html`) on a sample library database.
+- Error messages with a code (`JS-0040xx`) for every invalid query.
+
+[0.1.0]: https://github.com/pchiodi/njwsql/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 {
   "name": "njwsql",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "SQL-like queries on in-memory JavaScript tables, with a WebAssembly engine",
   "license": "MPL-2.0",
