@@ -1,0 +1,49 @@
+{
+  "name": "njwsql",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SQL-like queries on in-memory JavaScript tables, with a WebAssembly engine",
+  "license": "MPL-2.0",
+  "author": "Paolo Chiodi (https://github.com/pchiodi)",
+  "homepage": "https://github.com/pchiodi/njwsql#readme",
+  "bugs": {
+    "url": "https://github.com/pchiodi/njwsql/issues"
+  },
+  "main": "dist/njwsql.cjs",
+  "module": "dist/njwsql.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/njwsql.mjs",
+      "require": "./dist/njwsql.cjs",
+      "default": "./dist/njwsql.mjs"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "unpkg": "dist/njwsql.min.js",
+  "jsdelivr": "dist/njwsql.min.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node test/run.mjs",
+    "serve": "http-server . -a 127.0.0.1 -p 8000 -c-1 -o",
+    "demo-data": "node scripts/gen-demo-data.mjs 1000 80 400 3000"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pchiodi/njwsql.git"
+  },
+  "keywords": [
+    "sql",
+    "query",
+    "in-memory",
+    "database",
+    "webassembly",
+    "wasm",
+    "assemblyscript"
+  ],
+  "devDependencies": {
+    "assemblyscript": "^0.28.20",
+    "esbuild": "^0.28.2",
+    "http-server": "^14.1.1"
+  }
+}

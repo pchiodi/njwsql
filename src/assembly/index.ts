@@ -1,0 +1,315 @@
+/////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * njwsql WASM - Module exports.
+ *
+ * Copyright (c) 2026 Paolo Chiodi
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Protocol: JS writes a JSON document (UTF-8) into the input buffer (inAlloc) and calls
+ * the function with its length; the JSON answer is read from outPtr()/outLen().
+ *
+ *  tableSet:    ["name", [["col","type"],...], rowCount, [{row}, ...]]
+ *  run:         ["select"|"selectrow", select, from, where, groupBy, order, limit]
+ *               ["delete", from, where, order, limit]
+ *               ["update", from, [["col", value], ...]]
+ *               ["from", from, limit]
+ *  exportTable: "name"
+ */
+/////////////////////////////////////////////////////////////////////////////////////////////
+import { Val, numBuf, looseEq, jsGt, toStr } from "./value";
+import { inBuf, ensureIn, out, JP, bytesEq } from "./io";
+import { Table, DB, dbClear, dbPut } from "./table";
+import { fail } from "./errors";
+import { Query } from "./query";
+import { execute, writeSelect, identKey, bindAndRead } from "./exec";
+import {
+	setDbg, perf, P_QUERY_FROM, P_QUERY_SELECT, P_QUERY_ORDER, P_QUERY_WHERE, P_QUERY_LIMIT, P_QUERY_GROUP,
+	P_RESULT_UPDATE, P_RESULT_INSERT, P_RESULT_DELETE
+} from "./debug";
+
+const FROM_MAX = 6;
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+export function inAlloc(n: i32): usize { return ensureIn(n); }
+export function outPtr(): usize { return changetype<usize>(out.buf); }
+export function outLen(): i32 { return out.len; }
+export function numBufPtr(): usize { return changetype<usize>(numBuf); }
+
+export function dbReset(): void { dbClear(); }
+export function setDebug(on: i32): void { setDbg(on != 0); }
+
+@inline function reader(len: i32): JP {
+	const p = changetype<usize>(inBuf);
+	return new JP(p, p + <usize>len);
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+export function tableSet(len: i32): void {
+	const jp = reader(len);
+	jp.expect(91);
+	const name = jp.str();
+	const t = new Table(name);
+	/////////////////////////////// columns
+	jp.expect(44);
+	jp.expect(91);
+	if (!jp.eat(93)) {
+		do {
+			jp.expect(91);
+			const cname = jp.str();
+			jp.expect(44);
+			const ctype = jp.str();
+			jp.expect(93);
+			t.addColumn(cname, ctype);
+		} while (jp.eat(44));
+		jp.expect(93);
+	}
+	/////////////////////////////// row count (pre-allocation)
+	jp.expect(44);
+	t.reserve(<i32>jp.num());
+	/////////////////////////////// rows (objects)
+	jp.expect(44);
+	jp.expect(91);
+	const v = new Val();
+	const nc = t.cols.length;
+	if (!jp.eat(93)) {
+		do {
+			const r = t.addRow();
+			jp.expect(123);
+			if (!jp.eat(125)) {
+				let k = 0;
+				do {
+					jp.keyRange();
+					let ci = -1;
+					if (!jp.kEsc) {
+						if (k < nc && bytesEq(jp.ks, jp.ke, unchecked(t.cols[k]).nameBytes)) ci = k;
+						else {
+							for (let c = 0; c < nc; c++) {
+								if (bytesEq(jp.ks, jp.ke, unchecked(t.cols[c]).nameBytes)) { ci = c; break; }
+							}
+						}
+					} else {
+						const ks = jp.keyString();
+						if (t.colIdx.has(ks)) ci = t.colIdx.get(ks);
+					}
+					if (ci >= 0) {
+						jp.val(v);
+						unchecked(t.cols[ci]).set(r, v);
+					} else {
+						jp.skip();
+					}
+					k++;
+				} while (jp.eat(44));
+				jp.expect(125);
+			}
+		} while (jp.eat(44));
+		jp.expect(93);
+	}
+	t.updatePrimaryMax();
+	dbPut(t);
+	out.reset();
+	out.ascii('{"rows":');
+	out.int(t.n);
+	out.ascii(',"pm":');
+	out.num(t.primaryMax);
+	out.byte(125);
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+export function exportTable(len: i32): void {
+	const jp = reader(len);
+	const name = jp.str();
+	if (!DB.has(name)) fail("export", "JS-004001", [name]);
+	const t = DB.get(name);
+	out.reset();
+	out.ascii('{"pm":');
+	out.num(t.primaryMax);
+	out.ascii(',"data":[');
+	const v = new Val();
+	for (let r = 0; r < t.n; r++) {
+		if (r > 0) out.byte(44);
+		out.byte(123);
+		for (let c = 0; c < t.cols.length; c++) {
+			if (c > 0) out.byte(44);
+			out.str(t.cols[c].name);
+			out.byte(58);
+			t.read(c, r, v);
+			out.val(v.k, v.n, v.s);
+		}
+		out.byte(125);
+	}
+	out.ascii("]}");
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+export function run(len: i32): void {
+	const jp = reader(len);
+	jp.expect(91);
+	const cmd = jp.str();
+	if (cmd == "select" || cmd == "selectrow") { runSelect(jp); return; }
+	if (cmd == "delete") { runDelete(jp); return; }
+	if (cmd == "update") { runUpdate(jp); return; }
+	if (cmd == "from") { runFrom(jp); return; }
+	abort("unknown command \"" + cmd + "\"");
+}
+
+@inline function nextStr(jp: JP): string | null {
+	jp.expect(44);
+	return jp.strOrNull();
+}
+
+function runSelect(jp: JP): void {
+	const select = nextStr(jp);
+	const fromStr = nextStr(jp);
+	const where = nextStr(jp);
+	const groupBy = nextStr(jp);
+	const order = nextStr(jp);
+	const limit = nextStr(jp);
+	/////////////////////////////// same order as commandSelect
+	const q = new Query();
+	q.parseFrom(fromStr !== null ? fromStr : "", FROM_MAX);
+	perf(P_QUERY_FROM);
+	if (select !== null) q.parseSelect(select);
+	perf(P_QUERY_SELECT);
+	if (order !== null) { q.parseOrder(order); perf(P_QUERY_ORDER); }
+	if (where !== null) { q.parseWhere(where); if (q.whereConj.length > 0) perf(P_QUERY_WHERE); }
+	if (limit !== null) { q.parseLimit(limit); perf(P_QUERY_LIMIT); }
+	if (groupBy !== null) q.parseGroupBy(groupBy);
+	perf(P_QUERY_GROUP);
+	const rows = execute(q);
+	writeSelect(q, rows);
+}
+
+function runFrom(jp: JP): void {
+	const fromStr = nextStr(jp);
+	jp.expect(44);
+	const limit = <i32>jp.num();
+	const q = new Query();
+	q.parseFrom(fromStr !== null ? fromStr : "", limit);
+	perf(P_QUERY_FROM);
+	out.reset();
+	out.byte(91);
+	for (let i = 0; i < q.froms.length; i++) {
+		if (i > 0) out.byte(44);
+		out.str(q.froms[i].name);
+	}
+	out.byte(93);
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+function runDelete(jp: JP): void {
+	const fromStr = nextStr(jp);
+	const where = nextStr(jp);
+	const order = nextStr(jp);
+	const limit = nextStr(jp);
+	const q = new Query();
+	q.parseFrom(fromStr !== null ? fromStr : "", 1);
+	perf(P_QUERY_FROM);
+	const t = q.tables[0];
+	if (t.primary < 0) fail("commandDelete", "JS-004031", [t.name]);
+	const pkName = t.cols[t.primary].name;
+	q.addSlot(q.colAliasGet(pkName, t.name), 0, 0, t.primary, -1, false);
+	if (order !== null) { q.parseOrder(order); perf(P_QUERY_ORDER); }
+	if (where !== null) { q.parseWhere(where); if (q.whereConj.length > 0) perf(P_QUERY_WHERE); }
+	if (limit !== null) { q.parseLimit(limit); perf(P_QUERY_LIMIT); }
+	const rows = execute(q);
+	/////////////////////////////// keys to delete (Set, in selection order)
+	const keys = new Set<string>();
+	const ids = new Array<Val>();
+	const v = new Val();
+	for (let i = 0; i < rows.length; i++) {
+		bindAndRead(rows[i], 0, t.primary, v);
+		const k = identKey(v);
+		if (!keys.has(k)) { keys.add(k); ids.push(v.clone()); }
+	}
+	const del = new StaticArray<bool>(t.n);
+	let any = false;
+	for (let r = 0; r < t.n; r++) {
+		t.read(t.primary, r, v);
+		if (keys.has(identKey(v))) { del[r] = true; any = true; }
+	}
+	if (any) t.deleteRows(del);
+	perf(P_RESULT_DELETE);
+	out.reset();
+	out.ascii('{"del":{');
+	out.str(t.name);
+	out.ascii(":[");
+	for (let i = 0; i < ids.length; i++) {
+		if (i > 0) out.byte(44);
+		out.val(ids[i].k, ids[i].n, ids[i].s);
+	}
+	out.ascii(']},"n":');
+	out.int(t.n);
+	out.byte(125);
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+function runUpdate(jp: JP): void {
+	const fromStr = nextStr(jp);
+	const q = new Query();
+	q.parseFrom(fromStr !== null ? fromStr : "", 1);
+	const t = q.tables[0];
+	if (t.primary < 0) fail("data", "JS-004031", [t.name]);
+	/////////////////////////////// data: [["col", value], ...]
+	jp.expect(44);
+	jp.expect(91);
+	const cis = new Array<i32>();
+	const vals = new Array<Val>();
+	let pv: Val | null = null;
+	if (!jp.eat(93)) {
+		do {
+			jp.expect(91);
+			const key = jp.str();
+			jp.expect(44);
+			const v = new Val();
+			jp.val(v);
+			jp.expect(93);
+			if (!t.colIdx.has(key)) fail("data", "JS-004030", [key, t.name]);
+			const ci = t.colIdx.get(key);
+			if (ci == t.primary) pv = v;
+			else { cis.push(ci); vals.push(v); }
+		} while (jp.eat(44));
+		jp.expect(93);
+	}
+	if (pv === null) fail("data", "JS-004031", [t.name]);
+	const pval = pv!;
+	const zero = Val.ofNum(0);
+	const cell = new Val();
+	out.reset();
+	out.ascii('{"ids":[');
+	if (jsGt(pval, zero)) {
+		/////////////////////////////// UPDATE (primaryKey = "value")
+		const lit = Val.ofStr(toStr(pval));
+		for (let r = 0; r < t.n; r++) {
+			t.read(t.primary, r, cell);
+			if (looseEq(cell, lit)) {
+				for (let i = 0; i < cis.length; i++) t.cols[cis[i]].set(r, vals[i]);
+				out.val(cell.k, cell.n, cell.s);
+				break;
+			}
+		}
+		perf(P_RESULT_UPDATE);
+	} else {
+		/////////////////////////////// INSERT
+		t.primaryMax += 1;
+		const r = t.addRow();
+		const empty = Val.ofStr("");
+		for (let c = 0; c < t.cols.length; c++) {
+			if (c == t.primary) { t.cols[c].set(r, Val.ofNum(t.primaryMax)); continue; }
+			let set = false;
+			for (let i = 0; i < cis.length; i++) {
+				if (cis[i] == c) { t.cols[c].set(r, vals[i]); set = true; }
+			}
+			if (!set) t.cols[c].set(r, empty);
+		}
+		out.num(t.primaryMax);
+		perf(P_RESULT_INSERT);
+	}
+	out.ascii('],"n":');
+	out.int(t.n);
+	out.ascii(',"pm":');
+	out.num(t.primaryMax);
+	out.byte(125);
+	t.invalidate();
+}
+

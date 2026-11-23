@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>
+			njwsql demo
+		</title>
+
+		<style>
+			body{ 	font-family: system-ui, sans-serif; font-size:1rem; padding:1.5rem;  color:black; }
+			h1{ 	font-size:2.5rem; margin:0; }
+			h5{ 	font-size:1.2rem; margin:0; }
+
+			.hint{	display:inline-block; margin:1rem 0; background-color:aquamarine; border-radius:1rem; padding:1rem; }
+
+			.container{			display:flex; gap:1rem; 	}
+			.container .col{	flex:1 0 auto; min-width:30%; max-height:66vh; overflow:hidden; overflow-y:auto;	
+								border:1px solid #666; border-radius:1rem; 
+			}
+
+			#links{ 	list-style:none; 	margin:0; padding:0; }
+			#links a{	display:block; color:black; text-decoration:none; padding:0.5rem;	transition:all .4s;	}
+			#links a:hover{	background-color:#e2e2e2;		}
+
+			#info{ 			padding:1rem; font-weight:600; }
+			pre{ 			background: #f4f4f4; margin:0; padding: 8px 12px; overflow-x: auto; }
+			pre:empty{		display:none;	}
+
+			#result{	padding:1rem;	}
+			table{ 		border-collapse: collapse; font-size:14px; width:100%; }
+			th, td{ 	border:1px solid #ccc; padding: 3px 8px; text-align: left; }
+			th	{ 		background: #eee; }
+
+		</style>
+
+		<!-- njwsql: one file, the WebAssembly engine is embedded -->
+		<script src="dist/njwsql.min.js"></script>
+
+		<!-- Demo database: a small neighbourhood library (all data is made up) -->
+		<script src="demo/data.js"></script>
+	</head>
+	<body>
+
+		<h1>
+			njwsql demo
+		</h1>
+		<h5>
+			SQL-like queries on in-memory JavaScript tables: 10 genres, 80 authors, 1,000 books, 400 members, 3,000 loans.
+		</h5>
+		<p class="hint">
+			Debug is on (<code>debug: true</code>): open the browser console to see the timing of every query phase and the row statistics.
+		</p>
+
+		<div class="container">
+			<div class="col">
+				<ul id="links"></ul>
+			</div>
+			<div class="col">
+				<div id="info"></div>
+				<pre id="query"></pre>
+				<div id="result"></div>
+			</div>
+		</div>
+		<script>
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			const $JDB = new njwsqlService();
+			///////////////////////////////
+			const demoExamples = [
+									{
+										'label': 'Books published since 2010 (newest first)',
+										'note': 'WHERE >=, ORDER BY',
+										'query': {'command': 'select', 'select': 'title, year, price', 'from': 'book', 'where': 'year>=2010', 'order': 'year DESC'}
+									},
+									{
+										'label': 'Books with author and country',
+										'note': '2-table join, LIMIT',
+										'query': {'command': 'select', 'select': 'book.title, author.name, author.surname, author.country', 'from': 'book, author', 'where': 'book.autID=author.IDaut', 'order': 'author.surname ASC', 'limit': 20}
+									},
+									{
+										'label': 'Titles containing "night"',
+										'note': 'LIKE %...% (case-insensitive)',
+										'query': {'command': 'select', 'select': 'title, year', 'from': 'book', 'where': 'title LIKE "%night%"'}
+									},
+									{
+										'label': 'Adventure books (genre 9)',
+										'note': 'LIKE on a list of IDs',
+										'query': {'command': 'select', 'select': 'title, genIDs', 'from': 'book', 'where': 'genIDs LIKE "%9%"'}
+									},
+									{
+										'label': 'Books by Marconetti, Hallgren and Tanabe',
+										'note': 'IN',
+										'query': {'command': 'select', 'select': 'title, autID', 'from': 'book', 'where': 'autID IN (1,2,6)'}
+									},
+									{
+										'label': 'Very cheap or very expensive books',
+										'note': 'OR',
+										'query': {'command': 'select', 'select': 'title, price', 'from': 'book', 'where': 'price<13 OR price>22', 'order': 'price ASC'}
+									},
+									{
+										'label': 'Number of books per author',
+										'note': 'join, COUNT, GROUP BY',
+										'query': {'command': 'select', 'select': 'author.surname, COUNT(book.IDbook) AS books', 'from': 'book, author', 'where': 'book.autID=author.IDaut', 'groupBy': 'author.surname', 'order': 'books DESC', 'limit': 20}
+									},
+									{
+										'label': 'Total fines per member',
+										'note': 'join, SUM, GROUP BY',
+										'query': {'command': 'select', 'select': 'member.surname, SUM(loan.fine) AS fines', 'from': 'loan, member', 'where': 'loan.memID=member.IDmem AND loan.fine>0', 'groupBy': 'member.surname', 'order': 'fines DESC'}
+									},
+									{
+										'label': 'Newsletter subscribers',
+										'note': 'CONCAT',
+										'query': {'command': 'select', 'select': 'CONCAT(name, " ", surname) AS fullName, email', 'from': 'member', 'where': 'newsletter=1', 'limit': 20}
+									},
+									{
+										'label': 'Price of the most expensive book',
+										'note': 'MAX',
+										'query': {'command': 'select', 'select': 'MAX(price) AS highest', 'from': 'book'}
+									},
+									{
+										'label': 'Details of book #3',
+										'note': 'selectrow',
+										'query': {'command': 'selectrow', 'select': 'title, year, pages, price', 'from': 'book', 'where': 'IDbook=3'}
+									},
+									{
+										'label': 'Loans not yet returned, by due date',
+										'note': '3-table join, dates, empty field',
+										'query': {'command': 'select', 'select': 'book.title, member.surname, loan.dateFrom, loan.dateTo', 'from': 'loan, book, member', 'where': 'loan.bookID=book.IDbook AND loan.memID=member.IDmem AND loan.returned=""', 'order': 'loan.dateTo ASC'}
+									},
+									{
+										'label': 'Members registered since 2024',
+										'note': 'dateTime >=, ORDER BY',
+										'query': {'command': 'select', 'select': 'name, surname, registered', 'from': 'member', 'where': 'registered>="2024-01-01 00:00:00"', 'order': 'registered DESC', 'limit': 20}
+									},
+									{
+										'label': 'Authors born before 1970',
+										'note': 'date <',
+										'query': {'command': 'select', 'select': 'name, surname, birthDate', 'from': 'author', 'where': 'birthDate<"1970-01-01"', 'order': 'birthDate ASC'}
+									},
+				];
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			/**
+			 * Runs an example and prints the result
+			 */
+			const demoQuery = function( index ){
+				///////////////////////////////
+				const example = demoExamples[index];
+				const domInfo = document.getElementById('info');
+				const domQuery = document.getElementById('query');
+				const domResult = document.getElementById('result')
+				///////////////////////////////
+				domQuery.textContent = '$JDB.query(' + JSON.stringify(example.query, null, 2) + ')';
+				let result = '';
+				let info = '';
+
+				try {
+					///////////////////////////////
+					let queryResult = $JDB.query( example.query );
+					///////////////////////////////
+					if( queryResult && !Array.isArray(queryResult) ){
+						queryResult = [queryResult]
+					}
+					///////////////////////////////
+					if( Array.isArray(queryResult) ){
+
+						if( queryResult.length === 0 ){
+							///////////////////////////////
+							info = 'No rows';
+
+						} else {
+							///////////////////////////////
+							const cols = Object.keys(queryResult[0]);
+							///////////////////////////////
+							result = '<table>' + 
+										'<tr>' + 
+											cols.map( c => '<th>' + c + '</th>' ).join('') + 
+										'</tr>' +
+										queryResult.map( r => '<tr>' + cols.map( c => '<td>' + r[c] + '</td>' ).join('') + '</tr>' ).join('') +
+									'</table>';
+							///////////////////////////////
+							const stats = $JDB.statsGet();
+							const perf = $JDB.debugPerformanceGet();
+							info = queryResult.length + ' rows in ' + (perf.time < 10 ? perf.time.toFixed(2) : perf.time.toFixed(0)) + ' ms' + '<br>' + 
+								  'Possible: ' + demoFormatN(stats.possible) + ', processed: ' + demoFormatN(stats.processed);
+							///////////////////////////////
+						}
+
+					} else {
+						///////////////////////////////
+						info = 'No rows';
+
+					}
+					///////////////////////////////
+				} catch( e ){
+					///////////////////////////////
+					info = 'Error: ' + e.message;
+	
+				}
+				///////////////////////////////
+				domInfo.innerHTML = info;
+				domResult.innerHTML = result;
+				///////////////////////////////
+				return false;
+				///////////////////////////////
+			};
+			///////////////////////////////
+			const demoFormatN = function( n ){
+				///////////////////////////////
+				return n.toLocaleString('en-EN', { useGrouping: 'always' })
+				///////////////////////////////
+			}
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			const demoReady = function(){
+				///////////////////////////////
+				$JDB.set( {
+							...demoData, 
+							'debug': true, 
+							'stats': true
+				} );
+				$JDB.logTable();
+				/////////////////////////////// Creates a link for each example
+				const dom = document.getElementById('links');
+				const links = demoExamples.map( (q, i) =>
+													'<li>' +  
+														'<a href="#" onclick="return demoQuery(' + i + ');">' + 
+															'<div>' + q.label + '</div>' + 
+															'<small>' + q.note + '</small>' +
+														'</a>' + 
+													'</li>'
+								);
+				///////////////////////////////
+				dom.innerHTML = links.join('');
+				///////////////////////////////
+			};
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			if( document.readyState === 'loading' ){
+				document.addEventListener('DOMContentLoaded', demoReady);
+			} else {
+				demoReady();
+			}
+			/////////////////////////////////////////////////////////////////////////////////////////////
+		</script>
+
+	</body>
+</html>

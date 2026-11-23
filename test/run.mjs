@@ -1,0 +1,169 @@
+// Copyright (c) 2026 Paolo Chiodi
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// njwsqlService tests (dist/njwsql.js):
+//  - cases of test/cases.mjs: EARLY and FIXED with an explicit expected result, SAME compared with
+//    test/expected.json (results checked against the original JavaScript version)
+//  - export, debug phases (constants of src/assembly/debug.ts <-> _cfg.lang.performance), debug logs
+//  - package formats: import / require of 'njwsql' (dist/njwsql.mjs, dist/njwsql.cjs)
+// Usage: npm test                      (node test/run.mjs [--verbose])
+//        node test/run.mjs --update    regenerates test/expected.json from the current results
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { ROOT, createDb, testDbConfig, normalize } from './env.mjs';
+import { EARLY, SAME, FIXED, ERRORS } from './cases.mjs';
+
+const verbose = process.argv.includes('--verbose');
+const update = process.argv.includes('--update');
+const EXPECTED = path.join(ROOT, 'test/expected.json');
+
+let pass = 0, fail = 0;
+const ok = (name) => { pass++; if (verbose) console.log('  ok   ' + name); };
+const ko = (name, info) => { fail++; console.log('\nFAIL ' + name); for (const k in info) console.log('  ' + (k + ':').padEnd(10) + JSON.stringify(info[k])); };
+const check = (name, fn) => { try { fn(); ok(name); } catch (e) { ko(name, { error: e.message }); } };
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Queries: same sequence used by the comparison with the original JavaScript version
+const db = createDb();
+db.set(testDbConfig());
+const run = (q) => {
+	try { return normalize(db.query(structuredClone(q))); }
+	catch (e) { return { error: e.message }; }
+};
+const fixed = ([name, q, expected]) => {
+	const got = run(q);
+	try { assert.deepEqual(got, normalize(expected)); ok('[fix] ' + name); }
+	catch { ko('[fix] ' + name, { query: q, expected, actual: got }); }
+};
+
+EARLY.forEach(fixed);
+
+const expected = update ? {} : JSON.parse(fs.readFileSync(EXPECTED, 'utf8'));
+for (const [name, q, map] of SAME) {
+	let got = run(q);
+	if (map && !got.error) got = normalize(map(got));
+	/////////////////////////////// for errors only the code is compared
+	if (got && got.error) got = { error: got.error.split(' ')[0] };
+	if (update) { expected[name] = got; continue; }
+	try { assert.deepEqual(got, expected[name]); ok(name); }
+	catch { ko(name, { query: q, expected: expected[name], actual: got }); }
+}
+
+FIXED.forEach(fixed);
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Error codes: every case of ERRORS on a new database
+const errorCode = (e) => String(e && e.message).split(' ')[0];
+for (const [name, c, code] of ERRORS) {
+	const d = createDb();
+	d.set(testDbConfig());
+	let got = 'no error';
+	try { typeof c === 'function' ? c(d) : d.query(c); }
+	catch (e) { got = errorCode(e); }
+	if (got === code) ok('[error] ' + name);
+	else ko('[error] ' + name, { case: typeof c === 'function' ? String(c) : c, expected: code, actual: got });
+}
+
+// Every code thrown by the code (src/njwsql.js and src/assembly/) is caused by at least one test
+check('every error code is tested', () => {
+	const src = fs.readFileSync(path.join(ROOT, 'src/njwsql.js'), 'utf8');
+	const asm = fs.readdirSync(path.join(ROOT, 'src/assembly')).filter(f => f.endsWith('.ts'))
+		.map(f => fs.readFileSync(path.join(ROOT, 'src/assembly', f), 'utf8')).join('\n');
+	const thrown = new Set([
+		...[...src.matchAll(/throwError\(\s*'[^']*',\s*'(JS-\d{6})'/g)].map(m => m[1]),
+		...[...asm.matchAll(/fail\(\s*[^,]+,\s*"(JS-\d{6})"/g)].map(m => m[1]),
+	]);
+	const tested = new Set([
+		...ERRORS.map(e => e[2]),
+		...JSON.stringify([expected, EARLY, FIXED]).match(/JS-\d{6}/g),
+	]);
+	const missing = [...thrown].filter(c => !tested.has(c)).sort();
+	assert.deepEqual(missing, [], 'codes without a test: ' + missing.join(', '));
+	/////////////////////////////// every thrown code has its text in _cfg.lang.error
+	const texts = normalize(createDb()._cfg.lang.error);
+	const noText = [...thrown].filter(c => !texts[c]).sort();
+	assert.deepEqual(noText, [], 'codes without a text in _cfg.lang.error: ' + noText.join(', '));
+});
+
+check('export', () => {
+	const exp = db.export({ from: 'genre' }, false);
+	assert.equal(exp.genre.data.length, 11);
+	assert.deepEqual(normalize(exp.genre.data[10]), { IDgen: 11, name: 'Zero', desc: '', css: 'opt-blue' });
+});
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Debug phases: every P_... constant of src/assembly/debug.ts has its 'p' + value entry
+check('debug phases aligned with src/assembly/debug.ts', () => {
+	const src = fs.readFileSync(path.join(ROOT, 'src/assembly/debug.ts'), 'utf8');
+	const consts = [...src.matchAll(/export const (P_\w+) = (\d+);/g)].map(m => [m[1], Number(m[2])]);
+	assert.ok(consts.length > 0, 'no P_ constant found');
+	const phases = normalize(createDb()._cfg.lang.performance);
+	for (const [key, n] of consts) {
+		assert.ok(phases['p' + n], `missing entry 'p${n}' for ${key}`);
+		assert.equal(phases['p' + n].key, key, `entry 'p${n}' has key "${phases['p' + n].key}" instead of "${key}"`);
+	}
+	assert.equal(Object.keys(phases).length, consts.length, 'entries in _cfg.lang.performance without a matching constant');
+});
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Debug logs with the function passed to set()
+check('debug: logs passed to the function', () => {
+	const logs = [];
+	const d = createDb();
+	d.set({ ...testDbConfig(), debug: (e) => logs.push(normalize(e)), stats: true });
+	d.query({ command: 'select', select: 'title', from: 'book', where: 'year > 2010', order: 'year', limit: 3 });
+	d.logQuerySelect();
+	d.logTable('genre');
+	d.query({ command: 'update', from: 'genre', data: { IDgen: 0, name: 'New', desc: '', css: '' } });
+	d.logUpdate();
+	d.logClear();
+	assert.deepEqual(logs.map(e => e.type), ['performance', 'stats', 'performance', 'select', 'table', 'performance', 'update', 'clear']);
+	const perf = logs[2];
+	assert.equal(perf.function, 'select');
+	assert.ok(typeof perf.time === 'number' && perf.time >= 0);
+	assert.deepEqual(perf.step.map(s => s.func), ['wasm input', 'query from', 'query select', 'query order', 'query where', 'query limit', 'query group by', 'rows request', 'result order', 'result limit', 'wasm output', 'result format']);
+	assert.ok(perf.step.every(s => typeof s.time === 'number' && s.time >= 0));
+	assert.deepEqual(logs[1].data.map(r => r.Count), [15, 15, 10, 3]);	// books, processed, with year > 2010, returned (limit 3)
+	assert.equal(logs[3].data.length, 4);	// 3 rows + total row
+});
+check('debug off: no logs and no statistics', () => {
+	const logs = [];
+	const d = createDb();
+	d.set({ ...testDbConfig(), debug: (e) => logs.push(e) });
+	d.set({ debug: false });
+	d.query({ command: 'select', select: 'title', from: 'book' });
+	d.logTable();
+	assert.equal(logs.length, 1);	// only the timing block of the first set()
+});
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Package formats: the package resolves itself by name through the "exports" map of package.json
+const pkgQuery = (C) => {
+	const d = new C();
+	d.set(testDbConfig());
+	return normalize(d.query({ command: 'select', select: 'IDbook', from: 'book', where: 'year > 2020', order: 'IDbook' }));
+};
+const pkgExpected = [{ IDbook: 13 }, { IDbook: 14 }, { IDbook: 15 }];
+try {
+	const esm = await import('njwsql');
+	check('package: import default', () => assert.deepEqual(pkgQuery(esm.default), pkgExpected));
+	check('package: import { njwsqlService }', () => assert.equal(esm.njwsqlService, esm.default));
+	check('package: import does not create globals', () => assert.equal(typeof globalThis.njwsqlService, 'undefined'));
+} catch (e) { ko('package: import', { error: e.message }); }
+check('package: require', () => {
+	const cjs = createRequire(import.meta.url)('njwsql');
+	assert.deepEqual(pkgQuery(cjs), pkgExpected);
+	assert.equal(cjs.default, cjs);
+	assert.equal(cjs.njwsqlService, cjs);
+});
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+if (update) {
+	fs.writeFileSync(EXPECTED, JSON.stringify(expected, null, '\t') + '\n');
+	console.log(`test/expected.json updated (${Object.keys(expected).length} results)`);
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

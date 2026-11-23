@@ -1,0 +1,159 @@
+// Copyright (c) 2026 Paolo Chiodi
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// njwsqlService test cases on the fixed data of test/data.mjs, run in this order:
+//  - EARLY: fixed bugs of the original JavaScript version, checked on the initial data (expected result)
+//  - SAME:  queries and changes in sequence (result saved in test/expected.json; [name, query, map?]
+//           where map transforms the result before the comparison, e.g. for RAND)
+//  - FIXED: other fixed bugs, checked after the changes of SAME (expected result)
+// Used by test/run.mjs and by the comparison with the original JavaScript version.
+import { testDbConfig } from './data.mjs';
+
+const DATA = testDbConfig().db;
+const rows = (t) => DATA[t].data;
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Fixed bugs checked on the initial data (before the changes of SAME)
+export const EARLY = [
+	['WHERE on a function alias (TypeError in the original)', { command: 'select', select: 'IDaut, CONCAT(name, " ", surname) AS full', from: 'author', where: 'full LIKE "%li%"' },
+		[{ IDaut: 1, full: 'Livia Marconetti' }, { IDaut: 11, full: 'Nadia Ferrolli' }]],
+	['table.column with a wrong table name (TypeError in the original)', { command: 'select', select: 'foo.title', from: 'book' },
+		{ error: 'JS-004064 njwsqlService.selectColDataTable: Column "foo.title" has a wrong table name "foo"! Valid names: "book".' }],
+	['LIMIT applied to a one-row result too', { command: 'select', select: 'IDbook', from: 'book', where: 'IDbook = 1', limit: '0' },
+		[]],
+	['% in the middle of a LIKE pattern', { command: 'select', select: 'title', from: 'book', where: 'title LIKE "the%lanterns"' },
+		[{ title: 'The Bridge of Seven Lanterns' }]],
+	['LEFT JOIN not in last position completes the row', { command: 'select', select: 'surname, title, IDloan', from: 'author LEFT JOIN book ON autID = IDaut LEFT JOIN loan ON bookID = IDbook', where: 'IDaut = 12' },
+		[{ surname: 'Ortwin', title: null, IDloan: null }]],
+	['empty dateTime stays empty (today\'s date in the original with date.js)', { command: 'select', select: 'IDloan, returned', from: 'loan', where: 'IDloan > 11 AND IDloan < 14', order: 'IDloan' },
+		[{ IDloan: 12, returned: '' }, { IDloan: 13, returned: '' }]],
+];
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+export const SAME = [
+	['simple select', { command: 'select', select: 'title, year, price', from: 'book', where: 'year>2009', order: 'year DESC' }],
+	['select *', { command: 'select', select: '*', from: 'genre' }],
+	['table.* + multiple order', { command: 'select', select: 'book.*', from: 'book', where: 'price > 15', order: 'price DESC, title' }],
+	['alias AS + limit', { command: 'select', select: 'title AS t, year', from: 'book', order: 'year', limit: 5 }],
+	['limit offset,count', { command: 'select', select: 'IDbook', from: 'book', order: 'IDbook', limit: '2,3' }],
+	['CONCAT', { command: 'select', select: 'CONCAT(name, " ", surname) AS full, country', from: 'author', order: 'surname' }],
+	['COUNT + group by', { command: 'select', select: 'autID, COUNT(IDbook) AS n', from: 'book', groupBy: 'autID', order: 'n DESC, autID' }],
+	['SUM + group by', { command: 'select', select: 'autID, SUM(pages) AS tot', from: 'book', groupBy: 'autID', order: 'autID' }],
+	['MAX + group by', { command: 'select', select: 'autID, MAX(price) AS mx', from: 'book', groupBy: 'autID', order: 'mx DESC' }],
+	['group by with where', { command: 'select', select: 'country, COUNT(IDaut) AS n', from: 'author', where: 'surname <> ""', groupBy: 'country', order: 'country' }],
+	['LEFT JOIN', { command: 'select', select: 'surname, title', from: 'author LEFT JOIN book ON book.autID = author.IDaut', order: 'surname, title' }],
+	['3-table LEFT JOIN', { command: 'select', select: 'IDloan, title, member.surname', from: 'loan LEFT JOIN book ON IDbook = bookID LEFT JOIN member ON IDmem = memID', order: 'IDloan' }],
+	['cross join + where', { command: 'select', select: 'author.name, member.name', from: 'author, member', where: 'author.IDaut = member.IDmem', order: 'author.name' }],
+	['AND / OR / brackets', { command: 'select', select: 'title, year, pages', from: 'book', where: '(year < 2000 OR year > 2020) AND pages > 100', order: 'year' }],
+	['string equality', { command: 'select', select: 'surname', from: 'author', where: 'country = "Italy"', order: 'surname' }],
+	['not equal <>', { command: 'select', select: 'surname, country', from: 'author', where: 'country <> "Italy"', order: 'surname' }],
+	['string IN column list', { command: 'select', select: 'title', from: 'book', where: '"9" IN genIDs', order: 'title' }],
+	['LIKE prefix', { command: 'select', select: 'title', from: 'book', where: 'title LIKE "a%"', order: 'title' }],
+	['selectrow', { command: 'selectrow', select: 'name, surname', from: 'author', where: 'IDaut = 3' }],
+	['empty selectrow', { command: 'selectrow', select: 'name', from: 'author', where: 'IDaut = 99' }],
+	['date column', { command: 'select', select: 'name, birthDate', from: 'author', order: 'birthDate', limit: 4 }],
+	['dateTime column (formatDate)', { command: 'select', select: 'IDmem, registered', from: 'member', where: 'newsletter = 1', order: 'IDmem' }],
+	['RAND in order (row count only)', { command: 'select', select: 'IDgen, RAND() AS r', from: 'genre', order: 'r' }, (r) => r.map(x => typeof x.r).join()],
+	/////////////////////////////// errors
+	['error: missing table', { command: 'select', select: 'a', from: 'nope' }],
+	['error: missing column', { command: 'select', select: 'foo', from: 'book' }],
+	['error: ambiguous column', { command: 'select', select: 'name', from: 'author, member' }],
+	['error: where too short', { command: 'select', select: 'title', from: 'book', where: 'x' }],
+	['error: unknown command', { command: 'drop', select: 'a', from: 'book' }],
+	['error: missing parameter', { command: 'select', from: 'book' }],
+	['error: invalid key', { command: 'select', select: 'title', from: 'book', foo: 1 }],
+	['error: key type', { command: 'select', select: 'title', from: 'book', where: 5 }],
+	['error: alias required', { command: 'select', select: 'COUNT(IDbook)', from: 'book' }],
+	['error: SUM on a string', { command: 'select', select: 'SUM(title) AS s', from: 'book' }],
+	['error: non-numeric limit', { command: 'select', select: 'title', from: 'book', limit: 'abc' }],
+	['error: LIKE without a string', { command: 'select', select: 'title', from: 'book', where: 'title LIKE year' }],
+	['error: brackets', { command: 'select', select: 'title', from: 'book', where: '(year > 2000' }],
+	['error: too many tables in update', { command: 'update', from: 'book, author', data: { IDbook: 1 } }],
+	/////////////////////////////// changes (run in sequence)
+	['update', { command: 'update', from: 'book', data: { IDbook: 2, price: 17.5, title: 'A Winter in Pradolino (2nd ed.)' } }],
+	['check update', { command: 'select', select: 'IDbook, title, price', from: 'book', where: 'IDbook = 2' }],
+	['update date (normalized)', { command: 'update', from: 'member', data: { IDmem: 3, birthDate: '18/06/2009' } }],
+	['check update date', { command: 'select', select: 'IDmem, birthDate', from: 'member', where: 'IDmem = 3' }],
+	['insert', { command: 'update', from: 'book', data: { IDbook: 0, autID: 12, genIDs: '9', title: 'Northern Routes', year: 2024, pages: 300, price: 19.9 } }],
+	['check insert', { command: 'select', select: '*', from: 'book', where: 'IDbook > 14', order: 'IDbook' }],
+	['error: update with an invalid integer', { command: 'update', from: 'book', data: { IDbook: 3, pages: 'tante' } }],
+	['error: update without primary key', { command: 'update', from: 'book', data: { title: 'x' } }],
+	['delete with where', { command: 'delete', from: 'loan', where: 'returned = ""' }],
+	['delete with order and limit', { command: 'delete', from: 'loan', order: 'IDloan DESC', limit: 2 }],
+	['check delete', { command: 'select', select: 'IDloan', from: 'loan', order: 'IDloan' }],
+];
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Known bugs of the original JavaScript version, fixed in the WASM version: the expected result is checked
+// books after the changes of SAME (update of title 2 and insert of book 16)
+const books = () => rows('book').map(b => (b.IDbook === 2 ? { ...b, title: b.title + ' (2nd ed.)' } : b))
+	.concat([{ IDbook: 16, autID: 12, genIDs: '9', title: 'Northern Routes', year: 2024, pages: 300, price: 19.9 }]);
+const sortedTitles = (f) => books().filter(f).map(b => b.title).sort();
+const byAut = (f) => {
+	const m = new Map();
+	for (const b of books()) { if (!m.has(b.autID)) m.set(b.autID, []); m.get(b.autID).push(b); }
+	return [...m.keys()].sort((a, b) => a - b).map(k => f(k, m.get(k)));
+};
+export const FIXED = [
+	['several aggregates in the same select (wrong row from the second one on in the original)',
+		{ command: 'select', select: 'autID, SUM(pages) AS tot, MAX(price) AS mx, MIN(year) AS mn', from: 'book', groupBy: 'autID', order: 'autID' },
+		byAut((k, l) => ({ autID: k, tot: l.reduce((s, b) => s + b.pages, 0), mx: Math.max(...l.map(b => b.price)), mn: Math.min(...l.map(b => b.year)) }))],
+	['several aggregates without group by', { command: 'select', select: 'COUNT(IDbook) AS n, SUM(pages) AS p', from: 'book' },
+		[{ n: books().length, p: books().reduce((s, b) => s + b.pages, 0) }]],
+	['WHERE column used in a function stays hidden (shown in the output by the original)',
+		{ command: 'select', select: 'country, COUNT(IDaut) AS n', from: 'author', where: 'IDaut < 12', groupBy: 'country', order: 'country' },
+		Object.entries(rows('author').filter(a => a.IDaut < 12).reduce((m, a) => ((m[a.country] = (m[a.country] || 0) + 1), m), {}))
+			.sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([country, n]) => ({ country, n }))],
+	['>= recognized (the original matches "=" first)', { command: 'select', select: 'IDbook', from: 'book', where: 'IDbook>=13', order: 'IDbook' },
+		[{ IDbook: 13 }, { IDbook: 14 }, { IDbook: 15 }, { IDbook: 16 }]],
+	['<= recognized', { command: 'select', select: 'IDbook', from: 'book', where: 'IDbook <= 2', order: 'IDbook' },
+		[{ IDbook: 1 }, { IDbook: 2 }]],
+	['IN with numbers (strict string/number comparison in the original)', { command: 'select', select: 'name', from: 'genre', where: 'IDgen IN (1, 3, 5)', order: 'IDgen' },
+		[{ name: 'Novel' }, { name: 'Science fiction' }, { name: 'Historical' }]],
+	['number IN column list', { command: 'select', select: 'title', from: 'book', where: '9 IN genIDs', order: 'title' },
+		sortedTitles(b => b.genIDs.split(',').includes('9')).map(title => ({ title }))],
+	['repeated LIKE (the "g" regex flag skips rows in the original)', { command: 'select', select: 'title', from: 'book', where: 'title LIKE "%a%" AND IDbook < 16', order: 'title' },
+		sortedTitles(b => /a/i.test(b.title) && b.IDbook < 16).map(title => ({ title }))],
+	['decimal number in where (18.50 not recognized by the original)', { command: 'select', select: 'IDbook', from: 'book', where: 'price = 18.50' },
+		[{ IDbook: 1 }]],
+	['LEFT JOIN + WHERE keeps the rows without a match', { command: 'select', select: 'surname', from: 'author LEFT JOIN book ON book.autID = author.IDaut', where: 'IDbook IS NULL' },
+		[]], // after the insert Ortwin has a book too
+	['COUNT(1) counts the rows', { command: 'select', select: 'COUNT(1) AS n', from: 'genre' },
+		[{ n: 10 }]],
+	['insert keeps 0 values', { command: 'update', from: 'genre', data: { IDgen: 0, name: 'Zero', desc: '', css: 'opt-blue' } },
+		[11]],
+	['MAX with 0 values', { command: 'select', select: 'MAX(fine) AS mx, MIN(fine) AS mn', from: 'loan', where: 'fine < 1' },
+		[{ mx: 0, mn: 0 }]],
+	['column containing a function name (COUNTRY)', { command: 'select', select: 'country', from: 'author', where: 'IDaut = 1' },
+		[{ country: 'Italy' }]],
+];
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Every error code: [name, case, code]. The case is a query, or a function that receives a new
+// database already loaded with the test data. Each case runs on its own database.
+// JS-004030 and JS-004180 cannot be caused through the public API (the wrapper checks the columns
+// first and always sends valid JSON): they are caused by calling the module directly.
+export const ERRORS = [
+	['unknown column type', (db) => db.set({ db: { t: { column: { id: { type: 'primary' }, x: { type: 'foo' } }, data: [] } } }), 'JS-004000'],
+	['export of a missing table', (db) => db.export({ from: 'nope' }), 'JS-004001'],
+	['logTable of a missing table', (db) => { db.set({ debug: () => {} }); db.logTable('nope'); }, 'JS-004001'],
+	['update of a missing column (module)', (db) => db.wasmCall('run', ['update', 'book', [['IDbook', 1], ['nope', 1]]]), 'JS-004030'],
+	['empty FROM', { command: 'select', select: 'title', from: ' ' }, 'JS-004050'],
+	['table twice in FROM', { command: 'select', select: 'title', from: 'book, book' }, 'JS-004055'],
+	['format of a missing column', { command: 'select', select: 'title', from: 'book', format: { nope: { func: 'Date' } } }, 'JS-004060'],
+	['duplicate function alias', { command: 'select', select: 'COUNT(IDbook) AS n, SUM(pages) AS n', from: 'book' }, 'JS-004065'],
+	['missing AND / OR between conditions', { command: 'select', select: 'title', from: 'book', where: 'year > 2000 year < 2010' }, 'JS-004083'],
+	['condition without a value', { command: 'select', select: 'title', from: 'book', where: 'year > 2000 AND' }, 'JS-004088'],
+	['malformed value', { command: 'select', select: 'title', from: 'book', where: 'year IS 5' }, 'JS-004089'],
+	['invalid format function', { command: 'select', select: 'title', from: 'book', format: { title: { func: 'Nope' } } }, 'JS-004110'],
+	['IN without a list', { command: 'select', select: 'title', from: 'book', where: 'IDbook IN 5' }, 'JS-004152'],
+	['update with a value that is not a string', { command: 'update', from: 'book', data: { IDbook: 1, title: { toString: () => 'a', valueOf: () => 'b' } } }, 'JS-004160'],
+	['update with an invalid number', { command: 'update', from: 'book', data: { IDbook: 1, price: 'cheap' } }, 'JS-004162'],
+	['update with an invalid date', { command: 'update', from: 'member', data: { IDmem: 1, birthDate: '31/02/2001' } }, 'JS-004163'],
+	['update with an invalid json value', (db) => {
+		db.set({ db: { note: { column: { id: { type: 'primary' }, meta: { type: 'json' } }, data: [] } } });
+		db.query({ command: 'update', from: 'note', data: { id: 0, meta: 'text' } });
+	}, 'JS-004164'],
+	['internal module error', (db) => db.wasmCall('run', ['nope']), 'JS-004180'],
+];

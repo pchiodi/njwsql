@@ -1,0 +1,946 @@
+{
+	"simple select": [
+		{
+			"title": "Rain Notebook",
+			"year": 2023,
+			"price": 11
+		},
+		{
+			"title": "The Desert That Sang",
+			"year": 2022,
+			"price": 21
+		},
+		{
+			"title": "Neighbourhood Robot",
+			"year": 2021,
+			"price": 13.9
+		},
+		{
+			"title": "Pip and the Upside-Down Map",
+			"year": 2020,
+			"price": 12.5
+		},
+		{
+			"title": "A Short History of Night Trains",
+			"year": 2019,
+			"price": 21.9
+		},
+		{
+			"title": "Orbits of Sand",
+			"year": 2018,
+			"price": 22
+		},
+		{
+			"title": "Three Cups of Cold Coffee",
+			"year": 2016,
+			"price": 16.9
+		},
+		{
+			"title": "The Second Tide",
+			"year": 2015,
+			"price": 19
+		},
+		{
+			"title": "Letters from Saint-Aubrac",
+			"year": 2013,
+			"price": 14
+		},
+		{
+			"title": "A Winter in Pradolino",
+			"year": 2011,
+			"price": 16
+		}
+	],
+	"select *": [
+		{
+			"IDgen": 1,
+			"name": "Novel",
+			"desc": "Contemporary fiction",
+			"css": "opt-blue"
+		},
+		{
+			"IDgen": 2,
+			"name": "Crime",
+			"desc": "Investigations, mysteries and detectives",
+			"css": "opt-red"
+		},
+		{
+			"IDgen": 3,
+			"name": "Science fiction",
+			"desc": "Possible futures and distant worlds",
+			"css": "opt-acqua"
+		},
+		{
+			"IDgen": 4,
+			"name": "Fantasy",
+			"desc": "Magic, creatures and imaginary kingdoms",
+			"css": "opt-green"
+		},
+		{
+			"IDgen": 5,
+			"name": "Historical",
+			"desc": "Stories set in the past",
+			"css": "opt-orange"
+		},
+		{
+			"IDgen": 6,
+			"name": "Non-fiction",
+			"desc": "Essays and popular science",
+			"css": "opt-yellow"
+		},
+		{
+			"IDgen": 7,
+			"name": "Poetry",
+			"desc": "",
+			"css": "opt-blue"
+		},
+		{
+			"IDgen": 8,
+			"name": "Young readers",
+			"desc": "Books for ages 8-14",
+			"css": "opt-green"
+		},
+		{
+			"IDgen": 9,
+			"name": "Adventure",
+			"desc": "Journeys, explorations and quests",
+			"css": "opt-orange"
+		},
+		{
+			"IDgen": 10,
+			"name": "Comics",
+			"desc": "Graphic novels and illustrated books",
+			"css": "opt-red"
+		}
+	],
+	"table.* + multiple order": [
+		{
+			"IDbook": 6,
+			"autID": 4,
+			"genIDs": "5",
+			"title": "Chronicles of the Shady Valley",
+			"year": 1987,
+			"pages": 640,
+			"price": 24.5
+		},
+		{
+			"IDbook": 5,
+			"autID": 3,
+			"genIDs": "3",
+			"title": "Orbits of Sand",
+			"year": 2018,
+			"pages": 520,
+			"price": 22
+		},
+		{
+			"IDbook": 9,
+			"autID": 6,
+			"genIDs": "6",
+			"title": "A Short History of Night Trains",
+			"year": 2019,
+			"pages": 276,
+			"price": 21.9
+		},
+		{
+			"IDbook": 15,
+			"autID": 3,
+			"genIDs": "3,9",
+			"title": "The Desert That Sang",
+			"year": 2022,
+			"pages": 468,
+			"price": 21
+		},
+		{
+			"IDbook": 8,
+			"autID": 6,
+			"genIDs": "4,9",
+			"title": "The Bridge of Seven Lanterns",
+			"year": 2001,
+			"pages": 448,
+			"price": 20
+		},
+		{
+			"IDbook": 4,
+			"autID": 2,
+			"genIDs": "2,9",
+			"title": "The Second Tide",
+			"year": 2015,
+			"pages": 384,
+			"price": 19
+		},
+		{
+			"IDbook": 1,
+			"autID": 1,
+			"genIDs": "1,5",
+			"title": "The Rooms of Corvara Street",
+			"year": 2004,
+			"pages": 412,
+			"price": 18.5
+		},
+		{
+			"IDbook": 3,
+			"autID": 2,
+			"genIDs": "2",
+			"title": "The Lighthouse of Skärnö",
+			"year": 2009,
+			"pages": 356,
+			"price": 17.9
+		},
+		{
+			"IDbook": 12,
+			"autID": 9,
+			"genIDs": "2",
+			"title": "Three Cups of Cold Coffee",
+			"year": 2016,
+			"pages": 290,
+			"price": 16.9
+		},
+		{
+			"IDbook": 2,
+			"autID": 1,
+			"genIDs": "1",
+			"title": "A Winter in Pradolino",
+			"year": 2011,
+			"pages": 298,
+			"price": 16
+		}
+	],
+	"alias AS + limit": [
+		{
+			"t": "Chronicles of the Shady Valley",
+			"year": 1987
+		},
+		{
+			"t": "Bread and the City",
+			"year": 1999
+		},
+		{
+			"t": "The Bridge of Seven Lanterns",
+			"year": 2001
+		},
+		{
+			"t": "The Rooms of Corvara Street",
+			"year": 2004
+		},
+		{
+			"t": "The Lighthouse of Skärnö",
+			"year": 2009
+		}
+	],
+	"limit offset,count": [
+		{
+			"IDbook": 3
+		},
+		{
+			"IDbook": 4
+		},
+		{
+			"IDbook": 5
+		}
+	],
+	"CONCAT": [
+		{
+			"country": "Italy",
+			"full": "Ettore Bramante"
+		},
+		{
+			"country": "Spain",
+			"full": "Inés Calvarro"
+		},
+		{
+			"country": "United Kingdom",
+			"full": "Margot Ellery"
+		},
+		{
+			"country": "Italy",
+			"full": "Nadia Ferrolli"
+		},
+		{
+			"country": "France",
+			"full": "Claire Fontanel"
+		},
+		{
+			"country": "Sweden",
+			"full": "Tobias Hallgren"
+		},
+		{
+			"country": "Czech Republic",
+			"full": "Pavel Hrubý"
+		},
+		{
+			"country": "Italy",
+			"full": "Livia Marconetti"
+		},
+		{
+			"country": "Nigeria",
+			"full": "Amara Okonkwe"
+		},
+		{
+			"country": "United States",
+			"full": "Samuel Ortwin"
+		},
+		{
+			"country": "Japan",
+			"full": "Hiroshi Tanabe"
+		},
+		{
+			"country": "Italy",
+			"full": "Duccio Valsecchi"
+		}
+	],
+	"COUNT + group by": [
+		{
+			"autID": 1,
+			"n": 2
+		},
+		{
+			"autID": 2,
+			"n": 2
+		},
+		{
+			"autID": 3,
+			"n": 2
+		},
+		{
+			"autID": 6,
+			"n": 2
+		},
+		{
+			"autID": 4,
+			"n": 1
+		},
+		{
+			"autID": 5,
+			"n": 1
+		},
+		{
+			"autID": 7,
+			"n": 1
+		},
+		{
+			"autID": 8,
+			"n": 1
+		},
+		{
+			"autID": 9,
+			"n": 1
+		},
+		{
+			"autID": 10,
+			"n": 1
+		},
+		{
+			"autID": 11,
+			"n": 1
+		}
+	],
+	"SUM + group by": [
+		{
+			"autID": 1,
+			"tot": 710
+		},
+		{
+			"autID": 2,
+			"tot": 740
+		},
+		{
+			"autID": 3,
+			"tot": 988
+		},
+		{
+			"autID": 4,
+			"tot": 640
+		},
+		{
+			"autID": 5,
+			"tot": 210
+		},
+		{
+			"autID": 6,
+			"tot": 724
+		},
+		{
+			"autID": 7,
+			"tot": 184
+		},
+		{
+			"autID": 8,
+			"tot": 312
+		},
+		{
+			"autID": 9,
+			"tot": 290
+		},
+		{
+			"autID": 10,
+			"tot": 128
+		},
+		{
+			"autID": 11,
+			"tot": 96
+		}
+	],
+	"MAX + group by": [
+		{
+			"autID": 4,
+			"mx": 24.5
+		},
+		{
+			"autID": 3,
+			"mx": 22
+		},
+		{
+			"autID": 6,
+			"mx": 21.9
+		},
+		{
+			"autID": 2,
+			"mx": 19
+		},
+		{
+			"autID": 1,
+			"mx": 18.5
+		},
+		{
+			"autID": 9,
+			"mx": 16.9
+		},
+		{
+			"autID": 8,
+			"mx": 15
+		},
+		{
+			"autID": 5,
+			"mx": 14
+		},
+		{
+			"autID": 10,
+			"mx": 13.9
+		},
+		{
+			"autID": 7,
+			"mx": 12.5
+		},
+		{
+			"autID": 11,
+			"mx": 11
+		}
+	],
+	"group by with where": [
+		{
+			"country": "Czech Republic",
+			"n": 1
+		},
+		{
+			"country": "France",
+			"n": 1
+		},
+		{
+			"country": "Italy",
+			"n": 4
+		},
+		{
+			"country": "Japan",
+			"n": 1
+		},
+		{
+			"country": "Nigeria",
+			"n": 1
+		},
+		{
+			"country": "Spain",
+			"n": 1
+		},
+		{
+			"country": "Sweden",
+			"n": 1
+		},
+		{
+			"country": "United Kingdom",
+			"n": 1
+		},
+		{
+			"country": "United States",
+			"n": 1
+		}
+	],
+	"LEFT JOIN": [
+		{
+			"surname": "Bramante",
+			"title": "Chronicles of the Shady Valley"
+		},
+		{
+			"surname": "Calvarro",
+			"title": "Three Cups of Cold Coffee"
+		},
+		{
+			"surname": "Ellery",
+			"title": "Pip and the Upside-Down Map"
+		},
+		{
+			"surname": "Ferrolli",
+			"title": "Rain Notebook"
+		},
+		{
+			"surname": "Fontanel",
+			"title": "Letters from Saint-Aubrac"
+		},
+		{
+			"surname": "Hallgren",
+			"title": "The Lighthouse of Skärnö"
+		},
+		{
+			"surname": "Hallgren",
+			"title": "The Second Tide"
+		},
+		{
+			"surname": "Hrubý",
+			"title": "Neighbourhood Robot"
+		},
+		{
+			"surname": "Marconetti",
+			"title": "A Winter in Pradolino"
+		},
+		{
+			"surname": "Marconetti",
+			"title": "The Rooms of Corvara Street"
+		},
+		{
+			"surname": "Okonkwe",
+			"title": "Orbits of Sand"
+		},
+		{
+			"surname": "Okonkwe",
+			"title": "The Desert That Sang"
+		},
+		{
+			"surname": "Ortwin",
+			"title": null
+		},
+		{
+			"surname": "Tanabe",
+			"title": "A Short History of Night Trains"
+		},
+		{
+			"surname": "Tanabe",
+			"title": "The Bridge of Seven Lanterns"
+		},
+		{
+			"surname": "Valsecchi",
+			"title": "Bread and the City"
+		}
+	],
+	"3-table LEFT JOIN": [
+		{
+			"IDloan": 1,
+			"title": "The Rooms of Corvara Street",
+			"member.surname": "Ravizza"
+		},
+		{
+			"IDloan": 2,
+			"title": "The Lighthouse of Skärnö",
+			"member.surname": "Tellini"
+		},
+		{
+			"IDloan": 3,
+			"title": "Pip and the Upside-Down Map",
+			"member.surname": "Brambati"
+		},
+		{
+			"IDloan": 4,
+			"title": "Chronicles of the Shady Valley",
+			"member.surname": "Colombera"
+		},
+		{
+			"IDloan": 5,
+			"title": "Orbits of Sand",
+			"member.surname": "Pastorini"
+		},
+		{
+			"IDloan": 6,
+			"title": "The Bridge of Seven Lanterns",
+			"member.surname": "Fumagaletti"
+		},
+		{
+			"IDloan": 7,
+			"title": "The Lighthouse of Skärnö",
+			"member.surname": "Montesel"
+		},
+		{
+			"IDloan": 8,
+			"title": "Bread and the City",
+			"member.surname": "Orsenigo"
+		},
+		{
+			"IDloan": 9,
+			"title": "Neighbourhood Robot",
+			"member.surname": "Zanchetti"
+		},
+		{
+			"IDloan": 10,
+			"title": "The Second Tide",
+			"member.surname": "Ravizza"
+		},
+		{
+			"IDloan": 11,
+			"title": "Three Cups of Cold Coffee",
+			"member.surname": "Vigoni"
+		},
+		{
+			"IDloan": 12,
+			"title": "Letters from Saint-Aubrac",
+			"member.surname": "Pastorini"
+		},
+		{
+			"IDloan": 13,
+			"title": "A Winter in Pradolino",
+			"member.surname": "Castellacci"
+		},
+		{
+			"IDloan": 14,
+			"title": "A Short History of Night Trains",
+			"member.surname": "Tellini"
+		},
+		{
+			"IDloan": 15,
+			"title": "Rain Notebook",
+			"member.surname": "Fumagaletti"
+		},
+		{
+			"IDloan": 16,
+			"title": "The Rooms of Corvara Street",
+			"member.surname": "Orsenigo"
+		}
+	],
+	"cross join + where": [
+		{
+			"author.name": "Amara",
+			"member.name": "Sofia"
+		},
+		{
+			"author.name": "Claire",
+			"member.name": "Elena"
+		},
+		{
+			"author.name": "Duccio",
+			"member.name": "Davide"
+		},
+		{
+			"author.name": "Ettore",
+			"member.name": "Andrea"
+		},
+		{
+			"author.name": "Hiroshi",
+			"member.name": "Luca"
+		},
+		{
+			"author.name": "Inés",
+			"member.name": "Marta"
+		},
+		{
+			"author.name": "Livia",
+			"member.name": "Giulia"
+		},
+		{
+			"author.name": "Margot",
+			"member.name": "Chiara"
+		},
+		{
+			"author.name": "Nadia",
+			"member.name": "Irene"
+		},
+		{
+			"author.name": "Pavel",
+			"member.name": "Paolo"
+		},
+		{
+			"author.name": "Samuel",
+			"member.name": "Tommaso"
+		},
+		{
+			"author.name": "Tobias",
+			"member.name": "Marco"
+		}
+	],
+	"AND / OR / brackets": [
+		{
+			"title": "Chronicles of the Shady Valley",
+			"year": 1987,
+			"pages": 640
+		},
+		{
+			"title": "Bread and the City",
+			"year": 1999,
+			"pages": 312
+		},
+		{
+			"title": "Neighbourhood Robot",
+			"year": 2021,
+			"pages": 128
+		},
+		{
+			"title": "The Desert That Sang",
+			"year": 2022,
+			"pages": 468
+		}
+	],
+	"string equality": [
+		{
+			"surname": "Bramante"
+		},
+		{
+			"surname": "Ferrolli"
+		},
+		{
+			"surname": "Marconetti"
+		},
+		{
+			"surname": "Valsecchi"
+		}
+	],
+	"not equal <>": [
+		{
+			"surname": "Calvarro",
+			"country": "Spain"
+		},
+		{
+			"surname": "Ellery",
+			"country": "United Kingdom"
+		},
+		{
+			"surname": "Fontanel",
+			"country": "France"
+		},
+		{
+			"surname": "Hallgren",
+			"country": "Sweden"
+		},
+		{
+			"surname": "Hrubý",
+			"country": "Czech Republic"
+		},
+		{
+			"surname": "Okonkwe",
+			"country": "Nigeria"
+		},
+		{
+			"surname": "Ortwin",
+			"country": "United States"
+		},
+		{
+			"surname": "Tanabe",
+			"country": "Japan"
+		}
+	],
+	"string IN column list": [
+		{
+			"title": "The Bridge of Seven Lanterns"
+		},
+		{
+			"title": "The Desert That Sang"
+		},
+		{
+			"title": "The Second Tide"
+		}
+	],
+	"LIKE prefix": [
+		{
+			"title": "A Short History of Night Trains"
+		},
+		{
+			"title": "A Winter in Pradolino"
+		}
+	],
+	"selectrow": {
+		"name": "Amara",
+		"surname": "Okonkwe"
+	},
+	"empty selectrow": false,
+	"date column": [
+		{
+			"name": "Ettore",
+			"birthDate": "30/01/1946"
+		},
+		{
+			"name": "Duccio",
+			"birthDate": "22/07/1953"
+		},
+		{
+			"name": "Livia",
+			"birthDate": "14/03/1958"
+		},
+		{
+			"name": "Hiroshi",
+			"birthDate": "17/04/1965"
+		}
+	],
+	"dateTime column (formatDate)": [
+		{
+			"IDmem": 1,
+			"registered": "15/01/2023 10:24"
+		},
+		{
+			"IDmem": 3,
+			"registered": "21/03/2023 15:40"
+		},
+		{
+			"IDmem": 5,
+			"registered": "14/09/2023 18:30"
+		},
+		{
+			"IDmem": 6,
+			"registered": "08/01/2024 11:00"
+		},
+		{
+			"IDmem": 8,
+			"registered": "19/06/2024 10:10"
+		},
+		{
+			"IDmem": 10,
+			"registered": "11/02/2025 12:35"
+		},
+		{
+			"IDmem": 12,
+			"registered": "02/10/2026 09:50"
+		}
+	],
+	"RAND in order (row count only)": "number,number,number,number,number,number,number,number,number,number",
+	"error: missing table": {
+		"error": "JS-004053"
+	},
+	"error: missing column": {
+		"error": "JS-004061"
+	},
+	"error: ambiguous column": {
+		"error": "JS-004063"
+	},
+	"error: where too short": {
+		"error": "JS-004080"
+	},
+	"error: unknown command": {
+		"error": "JS-004012"
+	},
+	"error: missing parameter": {
+		"error": "JS-004013"
+	},
+	"error: invalid key": {
+		"error": "JS-004010"
+	},
+	"error: key type": {
+		"error": "JS-004011"
+	},
+	"error: alias required": {
+		"error": "JS-004070"
+	},
+	"error: SUM on a string": {
+		"error": "JS-004070"
+	},
+	"error: non-numeric limit": {
+		"error": "JS-004100"
+	},
+	"error: LIKE without a string": {
+		"error": "JS-004150"
+	},
+	"error: brackets": {
+		"error": "JS-004191"
+	},
+	"error: too many tables in update": {
+		"error": "JS-004051"
+	},
+	"update": [
+		2
+	],
+	"check update": [
+		{
+			"IDbook": 2,
+			"title": "A Winter in Pradolino (2nd ed.)",
+			"price": 17.5
+		}
+	],
+	"update date (normalized)": [
+		3
+	],
+	"check update date": [
+		{
+			"IDmem": 3,
+			"birthDate": "18/06/2009"
+		}
+	],
+	"insert": [
+		16
+	],
+	"check insert": [
+		{
+			"IDbook": 15,
+			"autID": 3,
+			"genIDs": "3,9",
+			"title": "The Desert That Sang",
+			"year": 2022,
+			"pages": 468,
+			"price": 21
+		},
+		{
+			"IDbook": 16,
+			"autID": 12,
+			"genIDs": "9",
+			"title": "Northern Routes",
+			"year": 2024,
+			"pages": 300,
+			"price": 19.9
+		}
+	],
+	"error: update with an invalid integer": {
+		"error": "JS-004122"
+	},
+	"error: update without primary key": {
+		"error": "JS-004031"
+	},
+	"delete with where": {
+		"loan": {
+			"$set": [
+				12,
+				13,
+				14,
+				15,
+				16
+			]
+		}
+	},
+	"delete with order and limit": {
+		"loan": {
+			"$set": [
+				11,
+				10
+			]
+		}
+	},
+	"check delete": [
+		{
+			"IDloan": 1
+		},
+		{
+			"IDloan": 2
+		},
+		{
+			"IDloan": 3
+		},
+		{
+			"IDloan": 4
+		},
+		{
+			"IDloan": 5
+		},
+		{
+			"IDloan": 6
+		},
+		{
+			"IDloan": 7
+		},
+		{
+			"IDloan": 8
+		},
+		{
+			"IDloan": 9
+		}
+	]
+}
