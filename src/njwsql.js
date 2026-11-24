@@ -1,6 +1,7 @@
 /////////////////////////////////////////////////////////////////////////////////////////////
 /**
- * njwsqlService - SQL-like queries on in-memory tables, with a WebAssembly engine.
+ * njwsqlService - SQL queries on JSON data, like a MySQL database in memory.
+ * Client and server, powered by WebAssembly.
  *
  * JavaScript wrapper of the WASM module (AssemblyScript sources in src/assembly/): query
  * validation, dates, storage, error messages, debug logs and statistics.
@@ -278,7 +279,7 @@ njwsqlService.prototype.set = function( v ){
 	///////////////////////////////
 	let reset = false;
 	///////////////////////////////
-	if( v['name']!==false ){
+	if( typeof v['name']=='string'  ){
 		this._cfg.name = 'njwsqlService-' + String(v.name);
 	}
 	///////////////////////////////
@@ -1098,7 +1099,7 @@ njwsqlService.prototype.statsGet = function(){
 /////////////////////////////////////////////////////////////////////////////////////////////
 njwsqlService.prototype.statsDebug = function(){
 	///////////////////////////////
-	if( !this.debug || !this.stats ) return;
+	if( this.debug===false || this.stats===false ) return;
 	///////////////////////////////
 	const lang = this._cfg.lang.label;
 	const result = this.stats;

@@ -6,10 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Examples organised in pages with a side menu: Home, Getting started, Select & filters, Joins,
+  Grouping & functions, Changing data, Dates & formats, Debug & performance, Errors and a Playground where you
+  can write and run your own queries.
+
+### Fixed
+
+- `set()` without `name` no longer changes the `localStorage` key to `njwsqlService-undefined`: the current
+  name is kept.
+
 ### Changed
 
-- The demo moved from `index.html` and `demo/` to `examples/` (`examples/index.html`, `examples/data.js`).
+- The demo moved from `index.html` and `demo/` to `examples/` (`examples/index.html`, `examples/js/data.js`, `examples/css/theme.css`).
 - The examples are published on GitHub Pages by a GitHub Action (`.github/workflows/pages.yml`).
+- New project description: "SQL queries on JSON data, like a MySQL database in memory. Client and server, powered by WebAssembly".
 
 ## [0.1.0] - 2026-11-23
 

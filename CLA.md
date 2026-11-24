@@ -1,6 +1,6 @@
-# njwsql Individual Contributor License Agreement
+# NJWsql Individual Contributor License Agreement
 
-Thank you for your interest in contributing to njwsql (the "Project"), maintained by Paolo Chiodi
+Thank you for your interest in contributing to NJWsql (the "Project"), maintained by Paolo Chiodi
 (the "Maintainer"). This agreement makes clear the rights you grant to the Maintainer for your
 contributions. It protects you as a contributor and the users of the Project. It does not change your
 rights to use your own contributions for any other purpose.

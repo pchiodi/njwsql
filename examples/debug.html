@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>
+			NJWsql Examples
+		</title>
+
+		<!-- Examples styles -->
+		<link href="css/theme.css" rel="stylesheet">
+		<!-- NJWsql: one file, the WebAssembly engine is embedded -->
+		<script src="../dist/njwsql.min.js"></script>
+
+		<!-- Examples script utility -->
+		<script src="js/gui.js"></script>
+		<script src="js/data.js"></script>
+
+		<!-- highlight.js -->
+		<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/panda-syntax-dark.min.css" rel="stylesheet">
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/highlightjs-line-numbers.js/2.8.0/highlightjs-line-numbers.min.js"></script>
+
+		<!-- Bootstrap Icons -->
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+	</head>
+	<body>
+
+		<header>
+			<div class="header">
+				<div class="h4">
+					NJWsql examples
+				</div>
+				<div class="mobile-burger">
+					<i class="bi bi-list"></i>
+				</div>
+			</div>
+		</header>
+
+		<div class="container">
+
+			<div class="content-menu">
+				<div class="h3">
+					Menu
+				</div>
+				<a class="btn-close">
+					<i class="bi-x-lg"></i>
+				</a>
+				<ul class="menu"></ul>
+			</div>
+
+			<div class="content-info">
+				<div class="btn-info">
+					<div class="h3">
+						Query examples
+					</div>
+					<i class="bi-chevron-down"></i>
+				</div>
+				<ul class="menu"></ul>
+			</div>
+
+			<div class="content-body">
+
+				<h1 class="h1"></h1>
+				<h5 class="h5">
+					See how long each query takes, phase by phase, and how many rows it examines.
+				</h5>
+
+				<section>
+					<p>
+						Debug is off by default. With <code>debug: true</code> every call logs in the browser console the time
+						of each phase and, with <code>stats: true</code> as well, the row statistics of every select. These
+						pages have both on: open the console to see the logs of every example.
+					</p>
+					<textarea class="code">
+						$JDB.set({ debug: true, stats: true });              // logs in the console
+						$JDB.set({ debug: (log) => myLogger(log) });         // logs passed to your function
+						$JDB.set({ debug: false });                          // off (default)
+					</textarea>
+					<p>
+						<code>set()</code> without the <code>debug</code> key keeps the current setting, so you can turn debug on
+						and off at any time without loading the tables again.
+					</p>
+				</section>
+
+				<section>
+					<h2 class="h4">
+						Reading the values
+					</h2>
+					<table class="table">
+						<tr>
+							<th>Method</th>
+							<th>Returns</th>
+						</tr>
+						<tr>
+							<td><code>debugPerformanceGet()</code></td>
+							<td>the timing of the last call: <code>function</code>, <code>time</code> (ms) and <code>step</code>, the list of the phases with their time</td>
+						</tr>
+						<tr>
+							<td><code>statsGet()</code></td>
+							<td>the statistics of the last select: <code>possible</code>, <code>processed</code>, <code>finded</code> and <code>returned</code> rows</td>
+						</tr>
+						<tr>
+							<td><code>logTable(...names)</code></td>
+							<td>the columns and the number of rows of the tables (all of them without arguments)</td>
+						</tr>
+						<tr>
+							<td><code>logQuerySelect()</code></td>
+							<td>the rows of the last select, as a log table</td>
+						</tr>
+					</table>
+					<p>
+						A function given as <code>debug</code> receives objects with a <code>type</code>:
+						<code>performance</code>, <code>stats</code>, <code>select</code>, <code>update</code>,
+						<code>table</code> or <code>clear</code>. The log tables have a <code>title</code> and the rows in
+						<code>data</code>.
+					</p>
+				</section>
+
+				<section>
+					<h2 class="h4">
+						Debug cost and indexes
+					</h2>
+					<p>
+						With debug off, the engine does not measure the phases or count the rows, so the queries are a little
+						faster. Turn it on while you develop, and off in production.
+					</p>
+					<p>
+						The statistics also show the indexes at work. An equality on a column (<code>autID=7</code>) builds a
+						hash index the second time that column is used in a filter: from then on the engine reads only the
+						matching rows, for any value. Ranges (<code>&gt;</code>, <code>&lt;</code>) read all the rows, and
+						insert, update and delete drop the indexes of the table, which are built again when needed.
+					</p>
+				</section>
+
+				<!-- Query results -->
+				<div class="query">
+
+					<a class="query-anchor" id="content-query"></a>
+
+					<div class="query-todo">
+						<div class="hint">
+							Choose an example from the list on the right. The last one is a speed test on 100,000 rows generated
+							on the fly: it takes a moment.
+						</div>
+					</div>
+
+					<div class="query-info"></div>
+					<pre class="query-sql"><code class="language-javascript"></code></pre>
+					<div class="query-result"></div>
+
+				</div>
+			</div>
+
+		</div>
+		<script>
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			const examples = [
+								{
+									'label': 'The phases of a query',
+									'note': 'debugPerformanceGet()',
+									'type': 'func',
+									'func': function( $JDB ){
+										$JDB.query({ command: 'select', select: 'book.title, author.surname', from: 'book, author', where: 'book.autID=author.IDaut AND book.year>=2020', order: 'book.title ASC' });
+										const perf = $JDB.debugPerformanceGet();
+										return perf.step.map( (s) => ({ phase: s.func, ms: s.time.toFixed(3) }) );
+									}
+								},
+								{
+									'label': 'The statistics of a 3-table join',
+									'note': 'statsGet()',
+									'type': 'func',
+									'func': function( $JDB ){
+										$JDB.query({ command: 'select', select: 'book.title, member.surname', from: 'loan, book, member', where: 'loan.bookID=book.IDbook AND loan.memID=member.IDmem AND loan.returned=""' });
+										return $JDB.statsGet();
+									}
+								},
+								{
+									'label': 'When the index is used',
+									'note': 'processed rows, = against >',
+									'type': 'func',
+									'func': function( $JDB ){
+										const stats = ( run, where ) => {
+											$JDB.query({ command: 'select', select: 'IDbook', from: 'book', where: where });
+											const s = $JDB.statsGet();
+											return { run: run, where: where, processed: s.processed, returned: s.returned };
+										};
+										const list = [
+											stats( 'first time', 'autID=7' ),          // reads all the rows, then builds the index
+											stats( 'second time', 'autID=7' ),         // only the matching rows
+											stats( 'another value', 'autID=2' ),       // same column: the index is already there
+											stats( 'a range', 'autID>7' ),             // ">" always reads all the rows
+										];
+										// An update drops the indexes of the table
+										$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });
+										list.push( stats( 'after an update', 'autID=7' ) );
+										return list;
+									}
+								},
+								{
+									'label': 'Logs passed to a function',
+									'note': 'debug: function',
+									'type': 'func',
+									'func': function( $JDB ){
+										const logs = [];
+										$JDB.set({ debug: (log) => logs.push(log) });
+										$JDB.query({ command: 'select', select: 'title', from: 'book', where: 'year=2015' });
+										$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });
+										$JDB.logUpdate();
+										$JDB.set({ debug: true });
+										return logs.map( (log) => ({ type: log.type, title: log.title || log.function, time: log.time ? log.time.toFixed(3) + ' ms' : '' }) );
+									}
+								},
+								{
+									'label': 'The structure of a table',
+									'note': 'logTable()',
+									'type': 'func',
+									'func': function( $JDB ){
+										return $JDB.logTable('book')[0].data;
+									}
+								},
+								{
+									'label': 'The last select as a log table',
+									'note': 'logQuerySelect()',
+									'type': 'func',
+									'func': function( $JDB ){
+										$JDB.query({ command: 'select', select: 'name, surname, country', from: 'author', where: 'country="Italy"' });
+										return $JDB.logQuerySelect().data;
+									}
+								},
+								{
+									'label': 'Speed test on 100,000 rows',
+									'note': 'a new database, debug off',
+									'type': 'func',
+									'func': function( $JDB ){
+										const rows = [];
+										for( let i=1; i<=100000; i++ ){
+											rows.push({ ID: i, year: 1950 + (i * 7) % 77, pages: 50 + (i * 31) % 900, price: 5 + (i * 13) % 300 / 10 });
+										}
+										const db = new njwsqlService();
+										const time = ( label, f ) => {
+											const start = performance.now();
+											const result = f();
+											return { step: label, ms: (performance.now() - start).toFixed(2), rows: Array.isArray(result) ? result.length : '' };
+										};
+										return [
+											time( 'set() with 100,000 rows', () => db.set({ db: { book: { column: { ID: {type: 'primary'}, year: {type: 'int'}, pages: {type: 'int'}, price: {type: 'number'} }, data: rows } } }) ),
+											time( 'WHERE year=2015 (index)', () => db.query({ command: 'select', select: 'ID', from: 'book', where: 'year=2015' }) ),
+											time( 'WHERE year>2000 AND price<20', () => db.query({ command: 'select', select: 'ID', from: 'book', where: 'year>2000 AND price<20' }) ),
+											time( 'ORDER BY price DESC LIMIT 10', () => db.query({ command: 'select', select: 'ID, price', from: 'book', order: 'price DESC, ID ASC', limit: 10 }) ),
+											time( 'GROUP BY year, COUNT', () => db.query({ command: 'select', select: 'year, COUNT(ID) AS books', from: 'book', groupBy: 'year' }) ),
+										];
+									}
+								},
+				];
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			const exampleReady = function(){
+				///////////////////////////////
+				const gui = new examplesGui({'examples':examples});
+				///////////////////////////////
+			}
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			if( document.readyState === 'loading' ){
+				document.addEventListener('DOMContentLoaded', exampleReady);
+			} else {
+				exampleReady();
+			}
+			/////////////////////////////////////////////////////////////////////////////////////////////
+		</script>
+
+	</body>
+</html>

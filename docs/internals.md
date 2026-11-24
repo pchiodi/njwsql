@@ -1,4 +1,4 @@
-# njwsql internals
+# NJWsql internals
 
 This document describes how the WebAssembly engine works and how it differs from the original
 pure-JavaScript implementation (the reference, not included in this repository), which has the same public API.
@@ -88,7 +88,7 @@ All covered by `npm test` (the `[fix]` cases):
 11. Dates: an empty `dateTime` was shown as today's date. `Date.fromStr("2009-06-18")` returns 1923-11-30.
     Input dates are accepted as `Y-m-d [H:i[:s]]` or in the `formatDate.from` format.
 12. `checkColJson` returned an undefined variable. `table.col` with a wrong table name and a `WHERE` on a
-    function alias threw a `TypeError` instead of a njwsql error.
+    function alias threw a `TypeError` instead of a NJWsql error.
 13. `GROUP BY` no longer puts `null` and `''` in the same group. `LIMIT` is applied to one-row results too.
 
 ## Extensions

@@ -1,4 +1,4 @@
-# Contributing to njwsql
+# Contributing to NJWsql
 
 Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 

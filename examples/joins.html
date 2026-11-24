@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>
+			NJWsql Examples
+		</title>
+
+		<!-- Examples styles -->
+		<link href="css/theme.css" rel="stylesheet">
+		<!-- NJWsql: one file, the WebAssembly engine is embedded -->
+		<script src="../dist/njwsql.min.js"></script>
+
+		<!-- Examples script utility -->
+		<script src="js/gui.js"></script>
+		<script src="js/data.js"></script>
+
+		<!-- highlight.js -->
+		<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/panda-syntax-dark.min.css" rel="stylesheet">
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/highlightjs-line-numbers.js/2.8.0/highlightjs-line-numbers.min.js"></script>
+
+		<!-- Bootstrap Icons -->
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+	</head>
+	<body>
+
+		<header>
+			<div class="header">
+				<div class="h4">
+					NJWsql examples
+				</div>
+				<div class="mobile-burger">
+					<i class="bi bi-list"></i>
+				</div>
+			</div>
+		</header>
+
+		<div class="container">
+
+			<div class="content-menu">
+				<div class="h3">
+					Menu
+				</div>
+				<a class="btn-close">
+					<i class="bi-x-lg"></i>
+				</a>
+				<ul class="menu"></ul>
+			</div>
+
+			<div class="content-info">
+				<div class="btn-info">
+					<div class="h3">
+						Query examples
+					</div>
+					<i class="bi-chevron-down"></i>
+				</div>
+				<ul class="menu"></ul>
+			</div>
+
+			<div class="content-body">
+
+				<h1 class="h1"></h1>
+				<h5 class="h5">
+					Combine rows from two or more tables, linked by their keys.
+				</h5>
+
+				<section>
+					<p>
+						List the tables in <code>from</code> and write the condition that links them. There are two ways to do
+						it, and they give the same result: tables separated by commas, with the condition in <code>where</code>,
+						or <code>INNER JOIN</code> with the condition in <code>ON</code>.
+					</p>
+					<textarea class="code">
+						// Tables separated by commas
+						{ command: 'select', select: 'book.title, author.surname', from: 'book, author', where: 'book.autID=author.IDaut' }
+
+						// INNER JOIN ... ON
+						{ command: 'select', select: 'book.title, author.surname', from: 'book INNER JOIN author ON book.autID=author.IDaut' }
+					</textarea>
+					<p>
+						<code>LEFT JOIN</code> keeps every row of the first table, even when nothing matches in the second one:
+						the columns of the missing row are <code>null</code>. With <code>IS NULL</code> in <code>where</code> you
+						find the rows that have no match, such as the authors without books.
+					</p>
+					<p>
+						A query can join up to 6 tables. Write the columns as <code>table.column</code>: the result rows use the
+						same names, unless you rename them with <code>AS</code>. A list of IDs stored in a column, such as
+						<code>book.genIDs</code> ("1,5"), can be joined with <code>value IN column</code>.
+					</p>
+					<p>
+						This is where the WebAssembly engine makes the biggest difference. The links between tables use hash
+						indexes, so the engine does not try every combination of rows: compare <b>possible</b> and
+						<b>processed</b> in the results. The 3-table join on loans, books and members has 1.2 billion possible
+						combinations and takes about a millisecond.
+					</p>
+				</section>
+
+				<!-- Query results -->
+				<div class="query">
+
+					<a class="query-anchor" id="content-query"></a>
+
+					<div class="query-todo">
+						<div class="hint">
+							Choose an example from the list on the right. The query runs on the example database and here you
+							will see the query object, the rows found, the time it took and how many rows the engine examined.
+						</div>
+					</div>
+
+					<div class="query-info"></div>
+					<pre class="query-sql"><code class="language-javascript"></code></pre>
+					<div class="query-result"></div>
+
+				</div>
+			</div>
+
+		</div>
+		<script>
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			const examples = [
+								{
+									'label': 'Books with their author',
+									'note': 'tables separated by commas',
+									'query': {'command': 'select', 'select': 'book.title, author.name, author.surname', 'from': 'book, author', 'where': 'book.autID=author.IDaut', 'order': 'book.title ASC', 'limit': 20}
+								},
+								{
+									'label': 'The same, with INNER JOIN',
+									'note': 'INNER JOIN ... ON',
+									'query': {'command': 'select', 'select': 'book.title, author.name, author.surname', 'from': 'book INNER JOIN author ON book.autID=author.IDaut', 'order': 'book.title ASC', 'limit': 20}
+								},
+								{
+									'label': 'Books by Italian authors',
+									'note': 'join and filter',
+									'query': {'command': 'select', 'select': 'book.title, book.year, author.surname', 'from': 'book, author', 'where': 'book.autID=author.IDaut AND author.country="Italy"', 'order': 'book.year DESC'}
+								},
+								{
+									'label': 'Authors without books',
+									'note': 'LEFT JOIN, IS NULL',
+									'query': {'command': 'select', 'select': 'author.name, author.surname, author.country', 'from': 'author LEFT JOIN book ON book.autID=author.IDaut', 'where': 'book.IDbook IS NULL'}
+								},
+								{
+									'label': 'Books never borrowed',
+									'note': 'LEFT JOIN, null columns',
+									'query': {'command': 'select', 'select': 'book.title, loan.dateFrom', 'from': 'book LEFT JOIN loan ON loan.bookID=book.IDbook', 'where': 'loan.IDloan IS NULL'}
+								},
+								{
+									'label': 'Members who never borrowed a book',
+									'note': 'LEFT JOIN on 400 x 3,000 rows',
+									'query': {'command': 'select', 'select': 'member.name, member.surname, member.registered', 'from': 'member LEFT JOIN loan ON loan.memID=member.IDmem', 'where': 'loan.IDloan IS NULL'}
+								},
+								{
+									'label': 'Genres of the books published since 2025',
+									'note': 'join on a list of IDs',
+									'query': {'command': 'select', 'select': 'book.title, genre.name', 'from': 'book, genre', 'where': 'genre.IDgen IN book.genIDs AND book.year>=2025', 'order': 'book.title ASC'}
+								},
+								{
+									'label': 'Loans not yet returned, by due date',
+									'note': '3 tables',
+									'query': {'command': 'select', 'select': 'book.title, member.surname, loan.dateFrom, loan.dateTo', 'from': 'loan, book, member', 'where': 'loan.bookID=book.IDbook AND loan.memID=member.IDmem AND loan.returned=""', 'order': 'loan.dateTo ASC'}
+								},
+								{
+									'label': 'The highest fines',
+									'note': '3 tables, filter, order',
+									'query': {'command': 'select', 'select': 'member.name, member.surname, book.title, loan.dateTo, loan.returned, loan.fine', 'from': 'loan, book, member', 'where': 'loan.bookID=book.IDbook AND loan.memID=member.IDmem AND loan.fine>=20', 'order': 'loan.fine DESC'}
+								},
+								{
+									'label': 'Loans of November 2026: book, author and member',
+									'note': '4 tables, AS',
+									'query': {'command': 'select', 'select': 'book.title, author.surname AS author, member.surname AS member, loan.dateFrom', 'from': 'loan, book, author, member', 'where': 'loan.bookID=book.IDbook AND book.autID=author.IDaut AND loan.memID=member.IDmem AND loan.dateFrom>="2026-11-01"', 'order': 'loan.dateFrom DESC'}
+								},
+				];
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			const exampleReady = function(){
+				///////////////////////////////
+				const gui = new examplesGui({'examples':examples});
+				///////////////////////////////
+			}
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			if( document.readyState === 'loading' ){
+				document.addEventListener('DOMContentLoaded', exampleReady);
+			} else {
+				exampleReady();
+			}
+			/////////////////////////////////////////////////////////////////////////////////////////////
+		</script>
+
+	</body>
+</html>

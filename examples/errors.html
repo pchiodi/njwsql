@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>
+			NJWsql Examples
+		</title>
+
+		<!-- Examples styles -->
+		<link href="css/theme.css" rel="stylesheet">
+		<!-- NJWsql: one file, the WebAssembly engine is embedded -->
+		<script src="../dist/njwsql.min.js"></script>
+
+		<!-- Examples script utility -->
+		<script src="js/gui.js"></script>
+		<script src="js/data.js"></script>
+
+		<!-- highlight.js -->
+		<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/panda-syntax-dark.min.css" rel="stylesheet">
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/highlightjs-line-numbers.js/2.8.0/highlightjs-line-numbers.min.js"></script>
+
+		<!-- Bootstrap Icons -->
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+	</head>
+	<body>
+
+		<header>
+			<div class="header">
+				<div class="h4">
+					NJWsql examples
+				</div>
+				<div class="mobile-burger">
+					<i class="bi bi-list"></i>
+				</div>
+			</div>
+		</header>
+
+		<div class="container">
+
+			<div class="content-menu">
+				<div class="h3">
+					Menu
+				</div>
+				<a class="btn-close">
+					<i class="bi-x-lg"></i>
+				</a>
+				<ul class="menu"></ul>
+			</div>
+
+			<div class="content-body">
+
+				<h1 class="h1"></h1>
+				<h5 class="h5">
+					Every mistake throws an error with a code that tells what went wrong.
+				</h5>
+
+				<section>
+					<p>
+						An invalid query, a wrong value or a wrong table definition throws an <code>Error</code>. Its message
+						always has the same shape: the code, the function that found the problem and a description.
+					</p>
+					<textarea class="code">
+						JS-004053 njwsqlService.queryFrom: Table "boook" not found!
+					</textarea>
+					<p>
+						The code identifies the error, while the text is meant for people and may be improved: in your code,
+						check the code. The texts are in <code>_cfg.lang.error</code>, so they can also be translated. All the
+						codes are listed below.
+					</p>
+					<textarea class="code">
+						try {
+							$JDB.query( query );
+						} catch( e ){
+							const code = e.message.split(' ')[0];      // "JS-004053"
+							if( code === 'JS-004053' ){
+								// the table does not exist
+							}
+						}
+					</textarea>
+				</section>
+
+				<section>
+					<h2 class="h4">
+						Error codes
+					</h2>
+					<table class="table">
+						<tr>
+							<th>Code</th>
+							<th>Area</th>
+							<th>Message</th>
+							<th>Caused by</th>
+						</tr>
+
+						<!-- Tables -->
+						<tr>
+							<td>JS-004000</td>
+							<td rowspan="2">Tables: set(), export(), logTable()</td>
+							<td>Unknown type "…" for column "…"!</td>
+							<td>a column type that does not exist, such as <code>type: 'text'</code>. The types are <code>primary</code>, <code>int</code>, <code>number</code>, <code>string</code>, <code>date</code>, <code>dateTime</code>, <code>json</code></td>
+						</tr>
+						<tr>
+							<td>JS-004001</td>
+							<td>Table name "…" is not valid!</td>
+							<td><code>export()</code> or <code>logTable()</code> with a table that does not exist: <code>export({ from: 'boook' })</code></td>
+						</tr>
+
+						<!-- Query object -->
+						<tr>
+							<td>JS-004010</td>
+							<td rowspan="4">The query object</td>
+							<td>Query key "…" is not a valid parameter!</td>
+							<td>a key that <code>query()</code> does not know: <code>sort: 'year'</code> instead of <code>order</code></td>
+						</tr>
+						<tr>
+							<td>JS-004011</td>
+							<td>Type "…" of key "…" is not valid (valid types: "…")!</td>
+							<td>a key with a value of the wrong type: <code>limit: [10]</code></td>
+						</tr>
+						<tr>
+							<td>JS-004012</td>
+							<td>Unknown command "…" (available commands: "…")!</td>
+							<td>a command that does not exist: <code>command: 'find'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004013</td>
+							<td>Missing parameter "…" required by command "…"!</td>
+							<td>a required key is missing: a <code>select</code> without <code>select</code>, an <code>update</code> without <code>data</code></td>
+						</tr>
+
+						<!-- FROM -->
+						<tr>
+							<td>JS-004050</td>
+							<td rowspan="4">from</td>
+							<td>FROM clause not found!</td>
+							<td><code>from</code> is empty or contains only spaces</td>
+						</tr>
+						<tr>
+							<td>JS-004051</td>
+							<td>Too many tables selected: … (limit …)!</td>
+							<td>more than 6 tables in <code>from</code></td>
+						</tr>
+						<tr>
+							<td>JS-004053</td>
+							<td>Table "…" not found!</td>
+							<td>a table that does not exist: <code>from: 'boook'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004055</td>
+							<td>Table "…" appears twice in FROM!</td>
+							<td>the same table twice: <code>from: 'book, book'</code></td>
+						</tr>
+
+						<!-- SELECT -->
+						<tr>
+							<td>JS-004060</td>
+							<td rowspan="6">select, aliases and functions</td>
+							<td>No valid data found for column "…"!</td>
+							<td><code>format</code> names a column that is not in the result: <code>format: { nope: { func: 'Date' } }</code></td>
+						</tr>
+						<tr>
+							<td>JS-004061</td>
+							<td>Column "…" not found in any table!</td>
+							<td>a column that does not exist: <code>select: 'titel'</code>. Also a column in the <code>data</code> of an update, and <code>COUNT(*)</code>, which is not supported</td>
+						</tr>
+						<tr>
+							<td>JS-004063</td>
+							<td>Column "…" needs the table name: the name is ambiguous between "…".</td>
+							<td>a column name found in two tables: <code>select: 'name'</code> with <code>from: 'author, member'</code>. Write <code>author.name</code></td>
+						</tr>
+						<tr>
+							<td>JS-004064</td>
+							<td>Column "…" has a wrong table name "…"! Valid names: "…".</td>
+							<td>a table name that is not in <code>from</code>: <code>select: 'foo.title'</code> with <code>from: 'book'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004065</td>
+							<td>Duplicate select alias "…"!</td>
+							<td>two functions with the same alias, or an alias equal to a column: <code>SUM(pages) AS pages</code></td>
+						</tr>
+						<tr>
+							<td>JS-004070</td>
+							<td>Error in select function "…": …</td>
+							<td>a function on a column of the wrong type: <code>MIN(title)</code>, <code>SUM(birthDate)</code>. <code>SUM</code>, <code>MIN</code> and <code>MAX</code> need a numeric column</td>
+						</tr>
+
+						<!-- WHERE -->
+						<tr>
+							<td>JS-004080</td>
+							<td rowspan="7">where</td>
+							<td>WHERE clause "…" is too short!</td>
+							<td>a <code>where</code> that cannot be a condition: <code>where: 'a'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004083</td>
+							<td>Invalid query operand "…"!</td>
+							<td>two conditions without <code>AND</code> or <code>OR</code>: <code>year&gt;2000 year&lt;2010</code></td>
+						</tr>
+						<tr>
+							<td>JS-004088</td>
+							<td>No condition found (missing operator)!</td>
+							<td>a condition without a value: <code>year=</code>, <code>year&gt;2000 AND</code></td>
+						</tr>
+						<tr>
+							<td>JS-004089</td>
+							<td>Malformed value "…"!</td>
+							<td>a value that is not a number, a string in quotes or a column: <code>year IS 5</code>, <code>year&gt;&gt;2000</code></td>
+						</tr>
+						<tr>
+							<td>JS-004150</td>
+							<td>LIKE parsing error: the value after LIKE must be a string in double quotes.</td>
+							<td><code>title LIKE night</code> instead of <code>title LIKE "%night%"</code></td>
+						</tr>
+						<tr>
+							<td>JS-004152</td>
+							<td>IN parsing error: the value after IN must be a list of values in round brackets.</td>
+							<td><code>IDbook IN 5</code> instead of <code>IDbook IN (5)</code></td>
+						</tr>
+						<tr>
+							<td>JS-004191</td>
+							<td>Unbalanced brackets!</td>
+							<td>a bracket opened and not closed, or the other way round: <code>(year&gt;2000 OR price&lt;10</code></td>
+						</tr>
+
+						<!-- LIMIT and FORMAT -->
+						<tr>
+							<td>JS-004100</td>
+							<td rowspan="2">limit and format</td>
+							<td>Limit "…" must be an integer!</td>
+							<td>a <code>limit</code> that is not a number: <code>limit: 'ten'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004110</td>
+							<td>Invalid format function "…"!</td>
+							<td>a format that does not exist: <code>format: { title: { func: 'Upper' } }</code>. The formats are <code>Date</code> and <code>DateTime</code></td>
+						</tr>
+
+						<!-- UPDATE -->
+						<tr>
+							<td>JS-004030</td>
+							<td rowspan="7">Values written with update</td>
+							<td>Column "…" not found in table "…"!</td>
+							<td>checked inside the engine. With <code>query()</code> an unknown column gives JS-004061 first, so this one is not expected</td>
+						</tr>
+						<tr>
+							<td>JS-004031</td>
+							<td>The primary key of table "…" is required to run the query!</td>
+							<td><code>data</code> without the primary key: <code>data: { price: 10 }</code>. Use <code>0</code> to insert a new row</td>
+						</tr>
+						<tr>
+							<td>JS-004122</td>
+							<td>Value "…" is not an integer in column "…"!</td>
+							<td>a value that is not an integer in an <code>int</code> column: <code>year: 'next year'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004160</td>
+							<td>Value "…" is not a string in column "…"!</td>
+							<td>a value that cannot become a string in a <code>string</code> column, such as an object</td>
+						</tr>
+						<tr>
+							<td>JS-004162</td>
+							<td>Value "…" is not a number in column "…"!</td>
+							<td>a value that is not a number in a <code>number</code> column: <code>price: 'cheap'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004163</td>
+							<td>Value "…" is not a date in column "…"!</td>
+							<td>a date that does not exist or in another format: <code>birthDate: '31/02/1990'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004164</td>
+							<td>Value "…" is not a valid json object in column "…"!</td>
+							<td>a value that is not a plain object in a <code>json</code> column, such as an array or a string</td>
+						</tr>
+
+						<!-- Internal -->
+						<tr>
+							<td>JS-004180</td>
+							<td rowspan="1">Internal</td>
+							<td>Internal WASM error: … (file …, line:…, col:…)</td>
+							<td>an unexpected error inside the WebAssembly module. It is a bug: please report it, with the query that caused it</td>
+						</tr>
+					</table>
+				</section>
+
+			</div>
+
+		</div>
+		<script>
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			const exampleReady = function(){
+				///////////////////////////////
+				const gui = new examplesGui();
+				///////////////////////////////
+			}
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			if( document.readyState === 'loading' ){
+				document.addEventListener('DOMContentLoaded', exampleReady);
+			} else {
+				exampleReady();
+			}
+			/////////////////////////////////////////////////////////////////////////////////////////////
+		</script>
+
+	</body>
+</html>

@@ -1,8 +1,8 @@
-# njwsql
+# NJWsql
 
-**SQL-like queries on in-memory JavaScript tables, powered by WebAssembly.**
+**SQL queries on JSON data, like a MySQL database in memory. Client and server, powered by WebAssembly.**
 
-njwsql lets you load plain arrays of objects as tables and query them with a familiar SQL syntax
+NJWsql lets you load plain arrays of objects as tables and query them with a familiar SQL syntax
 (`SELECT`, `WHERE`, joins, `GROUP BY`, aggregates, `ORDER BY`, `LIMIT`, plus insert, update and delete)
 directly in the browser, with no server and no dependencies.
 
@@ -52,7 +52,7 @@ $JDB.query({
 
 Many front-end applications keep data on the client (catalogues, offline apps, dashboards, prototypes,
 small admin tools) and end up with hand-written chains of `filter`, `map`, `reduce` and nested loops
-for every join and grouping. njwsql replaces them with one declarative query, and runs it fast:
+for every join and grouping. NJWsql replaces them with one declarative query, and runs it fast:
 
 - **One file, no dependencies**: `dist/njwsql.min.js` (122 KB, 36 KB with brotli). The WebAssembly module is
   embedded and instantiated synchronously, so `new njwsqlService()` works as soon as the script has run.
@@ -224,7 +224,7 @@ Any browser with WebAssembly, `TextEncoder` and ES2018: current Chrome, Edge, Fi
 npm install
 npm run build        # src/ → dist/njwsql.wasm, .js, .min.js, .mjs, .cjs
 npm test             # runs the test cases (test/cases.mjs) on dist/, and import / require of the package
-npm run demo-data    # regenerates examples/data.js (deterministic)
+npm run demo-data    # regenerates examples/js/data.js (deterministic)
 ```
 
 ```
@@ -245,6 +245,6 @@ accepting the [Contributor License Agreement](CLA.md), once. Security problems: 
 
 Copyright (c) 2026 Paolo Chiodi. Released under the [Mozilla Public License 2.0](LICENSE).
 
-In short: you can use njwsql for free in any project, including commercial and closed-source ones. If you
-distribute a modified version of njwsql's own files, you must make the source of those files available under
-the same license. Your own code that uses njwsql is not affected.
+In short: you can use NJWsql for free in any project, including commercial and closed-source ones. If you
+distribute a modified version of NJWsql's own files, you must make the source of those files available under
+the same license. Your own code that uses NJWsql is not affected.
