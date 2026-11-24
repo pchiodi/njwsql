@@ -835,9 +835,6 @@
 	"error: SUM on a string": {
 		"error": "JS-004070"
 	},
-	"error: non-numeric limit": {
-		"error": "JS-004100"
-	},
 	"error: LIKE without a string": {
 		"error": "JS-004150"
 	},

@@ -16,6 +16,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - `set()` without `name` no longer changes the `localStorage` key to `njwsqlService-undefined`: the current
   name is kept.
+- `limit` accepts only positive integers (the offset of `'offset, count'` can also be 0) and at most two
+  values: decimals such as `1.5` were rounded, negative values were accepted and a third value was ignored.
+  The errors now have their own codes: `JS-004100` more than two values, `JS-004101` invalid count (it was
+  `JS-004100`), `JS-004102` invalid offset.
+- `order` accepts only `ASC` and `DESC` after the column: any other word (`year UP`, a typo such as
+  `year DSC`) was taken as `ASC`, and the words after the direction were ignored. It now throws `JS-004095`.
+- The same alias for two different columns (`title AS t, year AS t`) overwrote the first one without an
+  error. It now throws `JS-004065`, like two functions with the same alias.
+- `selectrow` no longer adds `limit: '1'` to the query object it receives.
 
 ### Changed
 

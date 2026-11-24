@@ -128,7 +128,13 @@ var njwsqlService = function(){
 									'JS-004083': 'Invalid query operand "#0#"!',
 									'JS-004088': 'No condition found (missing operator)!',
 									'JS-004089': 'Malformed value "#0#"!',
-									'JS-004100': 'Limit "#0#" must be an integer!',
+
+									'JS-004095': 'Invalid order value "#0#"!',
+
+									'JS-004100': 'Limit "#0#" can have at most two arguments separated by a comma!',
+									'JS-004101': 'Limit count "#0#" must be a positive integer!',
+									'JS-004102': 'Limit offset "#0#" must be a positive integer or 0!',
+
 									'JS-004110': 'Invalid format function "#0#"!',
 									'JS-004122': 'Value "#0#" is not an integer in column "#1#.#2#"!',
 									'JS-004150': 'LIKE parsing error: the value after LIKE must be a string in double quotes.',
@@ -490,9 +496,8 @@ njwsqlService.prototype.commandSelect = function( query ){
 /////////////////////////////////////////////////////////////////////////////////////////////
 njwsqlService.prototype.commandSelectRow = function( query, limit='1' ){
 	///////////////////////////////
-	query['limit'] = limit;
-	///////////////////////////////
-	const rows = this.commandSelect( query );
+	/////////////////////////////// A copy: the query object of the caller is not changed
+	const rows = this.commandSelect( {...query, 'limit': limit} );
 	///////////////////////////////
 	return rows.length>0 ? rows[0] : false;
 	///////////////////////////////

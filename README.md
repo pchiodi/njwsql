@@ -159,7 +159,7 @@ Invalid queries throw an `Error` whose message starts with a code, e.g.
 | `where` | `=` `<>` `!=` `>` `>=` `<` `<=`, `LIKE "%…%"`, `NOT LIKE`, `IN (1, 2, "a")`, `NOT IN`, `value IN column` (comma-separated list in a column), `IS [NOT] NULL`, `AND`, `OR`, `NOT`, brackets |
 | `groupBy` | one or more columns or aliases. Aggregates without `groupBy` produce a single row |
 | `order` | `col [ASC|DESC], …` (stable sort) |
-| `limit` | `n` or `offset, count` |
+| `limit` | `n` or `offset, count`: positive integers (the offset can also be 0) |
 
 Values are strings in double (or single) quotes or numbers. Comparisons follow JavaScript semantics
 (`"5" == 5`). Dates in `Y-m-d` format compare correctly as strings.

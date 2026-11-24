@@ -178,7 +178,7 @@
 						<tr>
 							<td>JS-004065</td>
 							<td>Duplicate select alias "…"!</td>
-							<td>two functions with the same alias, or an alias equal to a column: <code>SUM(pages) AS pages</code></td>
+							<td>the same alias for two different columns or functions: <code>title AS t, year AS t</code>, or an alias equal to a column: <code>SUM(pages) AS pages</code></td>
 						</tr>
 						<tr>
 							<td>JS-004070</td>
@@ -224,12 +224,27 @@
 							<td>a bracket opened and not closed, or the other way round: <code>(year&gt;2000 OR price&lt;10</code></td>
 						</tr>
 
-						<!-- LIMIT and FORMAT -->
+						<!-- ORDER, LIMIT and FORMAT -->
+						<tr>
+							<td>JS-004095</td>
+							<td rowspan="5">order, limit and format</td>
+							<td>Invalid order value "…"!</td>
+							<td>a direction other than <code>ASC</code> or <code>DESC</code>: <code>order: 'year UP'</code>, <code>'year DSC'</code>, or more words after the direction: <code>'year DESC foo'</code></td>
+						</tr>
 						<tr>
 							<td>JS-004100</td>
-							<td rowspan="2">limit and format</td>
-							<td>Limit "…" must be an integer!</td>
-							<td>a <code>limit</code> that is not a number: <code>limit: 'ten'</code></td>
+							<td>Limit "…" can have at most two arguments separated by a comma!</td>
+							<td>more than two values: <code>limit: '1, 2, 3'</code>. Use <code>'count'</code> or <code>'offset, count'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004101</td>
+							<td>Limit count "…" must be a positive integer!</td>
+							<td>a number of rows that is not a positive integer: <code>limit: 'ten'</code>, <code>1.5</code>, <code>0</code>, <code>-2</code>, <code>'2, 0'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004102</td>
+							<td>Limit offset "…" must be a positive integer or 0!</td>
+							<td>an offset that is negative or not an integer: <code>limit: '-1, 2'</code>, <code>'1.5, 2'</code></td>
 						</tr>
 						<tr>
 							<td>JS-004110</td>

@@ -74,7 +74,7 @@ check('every error code is tested', () => {
 		.map(f => fs.readFileSync(path.join(ROOT, 'src/assembly', f), 'utf8')).join('\n');
 	const thrown = new Set([
 		...[...src.matchAll(/throwError\(\s*'[^']*',\s*'(JS-\d{6})'/g)].map(m => m[1]),
-		...[...asm.matchAll(/fail\(\s*[^,]+,\s*"(JS-\d{6})"/g)].map(m => m[1]),
+		...[...asm.matchAll(/fail\(\s*[^,]+,\s*["'](JS-\d{6})["']/g)].map(m => m[1]),
 	]);
 	const tested = new Set([
 		...ERRORS.map(e => e[2]),
@@ -86,6 +86,17 @@ check('every error code is tested', () => {
 	const texts = normalize(createDb()._cfg.lang.error);
 	const noText = [...thrown].filter(c => !texts[c]).sort();
 	assert.deepEqual(noText, [], 'codes without a text in _cfg.lang.error: ' + noText.join(', '));
+});
+
+check('selectrow does not change the query object', () => {
+	const q = { command: 'selectrow', select: 'title', from: 'book', where: 'IDbook = 1' };
+	db.query(q);
+	assert.deepEqual(Object.keys(q), ['command', 'select', 'from', 'where']);
+});
+
+check('the same column twice in the select is allowed', () => {
+	const rows = normalize(db.query({ command: 'select', select: 'IDbook, title, IDbook', from: 'book', where: 'IDbook = 1' }));
+	assert.deepEqual(Object.keys(rows[0]), ['IDbook', 'title']);
 });
 
 check('export', () => {

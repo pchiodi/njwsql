@@ -90,6 +90,15 @@ All covered by `npm test` (the `[fix]` cases):
 12. `checkColJson` returned an undefined variable. `table.col` with a wrong table name and a `WHERE` on a
     function alias threw a `TypeError` instead of a NJWsql error.
 13. `GROUP BY` no longer puts `null` and `''` in the same group. `LIMIT` is applied to one-row results too.
+14. `LIMIT` accepts only positive integers (the offset of `offset, count` can also be 0) and at most two
+    values. The reference used `-1` as the "invalid" value, so it rejected `-1` but accepted other negative
+    numbers, rounded decimals and ignored a third value. Each case has its own code: `JS-004100` more than two
+    values, `JS-004101` invalid count, `JS-004102` invalid offset. In the reference an invalid count was
+    `JS-004100`.
+15. `ORDER BY` accepts only `ASC` and `DESC` (`JS-004095`): the reference took any other word as `ASC` and
+    ignored the words after the direction.
+16. The same alias for two different columns of the select throws `JS-004065`: the reference kept only the
+    last one. `selectrow` no longer changes the query object it receives (the reference added `limit`).
 
 ## Extensions
 

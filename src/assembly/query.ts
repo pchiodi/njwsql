@@ -377,12 +377,20 @@ export class Query {
 			return;
 		}
 		const o = this.resolveCol(expr, "selectColDataTable");
+		/////////////////////////////// the same alias for something else already in the select
+		if (this.slotByAlias.has(alias)) {
+			const s = this.slots[this.slotByAlias.get(alias)];
+			const same = o.k == O_FUNC ? (s.kind == S_FUNC && s.fi == o.fi) : (s.kind == S_COL && s.ti == o.ti && s.ci == o.ci);
+			if (!s.purge && !same) fail("selectColDataTable", "JS-004065", [alias]);
+		}
 		this.slotForOperand(alias, o, false);
 	}
 
 	private selectFunc(expr: string, alias: string, hasAlias: bool, fk: i32): void {
 		if (hasAlias) {
 			if (this.fromColumnAdd(alias, ALIAS_TABLE) > 1) fail("selectColDataFunc", "JS-004065", [alias]);
+			/////////////////////////////// alias already used by a column of the select
+			if (this.slotByAlias.has(alias) && !this.slots[this.slotByAlias.get(alias)].purge) fail("selectColDataFunc", "JS-004065", [alias]);
 		}
 		const f = new Func(fk, alias);
 		/////////////////////////////// arguments
@@ -466,7 +474,15 @@ export class Query {
 		for (let i = 0; i < items.length; i++) {
 			const words = splitWords(items[i]);
 			const name = words[0];
-			const desc = words.length > 1 && words[1].toUpperCase() == "DESC";
+			let desc = false;
+			if( words.length > 2 ) fail('parseOrder', 'JS-004095', [items[i]]);
+			if( words.length > 1 ){
+				if( words[1].toUpperCase()=='DESC' ){
+					desc = true;
+				} else if( words[1].toUpperCase()!='ASC' ){
+					fail('parseOrder', 'JS-004095', [words[1]]);
+				}
+			}
 			this.order.push(this.slotByNameOrCol(name));
 			this.orderDesc.push(desc);
 		}
@@ -483,14 +499,18 @@ export class Query {
 
 	parseLimit(src: string): void {
 		const items = splitTopCommas(src);
-		for (let i = 0; i < items.length; i++) {
-			let n: f64 = -1;
-			const it = items[i].replace(",", ".");
-			if (it.trim() != "") {
-				const x = toNumber(it);
-				if (!isNaN(x)) n = Math.floor(x + 0.5);
+		const ti = Math.min(items.length, 2);
+
+		if( items.length>ti ) fail('queryLimit', 'JS-004100', [src]);
+
+		for( let i=0; i<ti; i++ ){
+			const it = items[i].trim();
+			const n = toNumber(it);
+			const ncheck = ((i==0 && ti==1) || i==1)?1:0;
+			if( n!=parseInt(it) || n<ncheck ){
+				if( i==0 && ti>1) fail('queryLimit', 'JS-004102', [items[i]]);
+				fail('queryLimit', 'JS-004101', [items[i]]);
 			}
-			if (n == -1) fail("queryLimit", "JS-004100", [items[i]]);
 			this.limit.push(<i32>n);
 		}
 	}
