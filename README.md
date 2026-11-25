@@ -139,7 +139,7 @@ the current data back.
 | `select` | `select`, `from` | `where`, `groupBy`, `order`, `limit`, `format` | array of row objects |
 | `selectrow` | `select`, `from` | `where`, `groupBy`, `order`, `format` | the first row, or `false` |
 | `update` | `from`, `data` | | `[id]` of the updated row. With a primary key of `0` (or empty) it inserts a new row and returns `[newId]` |
-| `delete` | `from` | `where`, `order`, `limit` | `{ table: Set(ids) }` |
+| `delete` | `from` | `where`, `order`, `limit` | `{ table: [ids] }` |
 
 ```js
 $JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 17.5 } });            // update

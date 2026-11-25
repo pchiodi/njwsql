@@ -893,23 +893,19 @@
 		"error": "JS-004031"
 	},
 	"delete with where": {
-		"loan": {
-			"$set": [
-				12,
-				13,
-				14,
-				15,
-				16
-			]
-		}
+		"loan": [
+			12,
+			13,
+			14,
+			15,
+			16
+		]
 	},
 	"delete with order and limit": {
-		"loan": {
-			"$set": [
-				11,
-				10
-			]
-		}
+		"loan": [
+			11,
+			10
+		]
 	},
 	"check delete": [
 		{

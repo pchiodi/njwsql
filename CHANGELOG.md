@@ -28,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- `delete` returns the IDs of the deleted rows as an array for each table (`{ table: [ids] }`), like
+  `update`, instead of a `Set`.
 - The demo moved from `index.html` and `demo/` to `examples/` (`examples/index.html`, `examples/js/data.js`, `examples/css/theme.css`).
 - The examples are published on GitHub Pages by a GitHub Action (`.github/workflows/pages.yml`).
 - New project description: "SQL queries on JSON data, like a MySQL database in memory. Client and server, powered by WebAssembly".

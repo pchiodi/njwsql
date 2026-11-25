@@ -156,13 +156,6 @@ var njwsqlService = function(){
 	///////////////////////////////
 	this.DB = {};				// table metadata (the data is in the WASM module)
 	///////////////////////////////
-	this._cache = {
-					'queryID': 0,
-					'query': {}
-	};
-	this._updated = {};
-	this._performance = {};
-	///////////////////////////////
 	this.wasmInit();
 	///////////////////////////////
 };
@@ -177,9 +170,6 @@ njwsqlService.wasmMod = null;
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * WASM -> initialization and data exchange (UTF-8 JSON through shared buffers)
-*/
 njwsqlService.prototype.wasmInit = function(){
 	///////////////////////////////
 	if( !njwsqlService.wasmMod ){
@@ -223,7 +213,7 @@ njwsqlService.prototype.wasmInit = function(){
 				'performance': ( id ) => {
 					///////////////////////////////
 					const phase = this._cfg.lang.performance['p' + id];
-					this.debugPerformanceAdd( phase ? phase.label : 'p' + id );
+					this.statsAdd( phase ? phase.label : 'p' + id );
 				}
 		}
 	});
@@ -248,9 +238,6 @@ njwsqlService.prototype.wasmOut = function( len ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Calls a module function with a JSON document and returns the JSON answer.
- */
 njwsqlService.prototype.wasmCall = function( func, payload ){
 	///////////////////////////////
 	const wasm = this._wasm;
@@ -258,12 +245,12 @@ njwsqlService.prototype.wasmCall = function( func, payload ){
 	const max = str.length * 3;
 	const ptr = wasm.inAlloc( max );
 	const written = this._enc.encodeInto( str, new Uint8Array( wasm.memory.buffer, ptr, max ) ).written;
-	this.debugPerformanceAdd( 'wasm input' );
+	this.statsAdd( 'wasm input' );
 	///////////////////////////////
 	wasm[func]( written );
 	///////////////////////////////
 	const result = JSON.parse( this.wasmOut( wasm.outLen() ) );
-	this.debugPerformanceAdd( 'wasm output' );
+	this.statsAdd( 'wasm output' );
 	/////////////////////////////// Garbage collector: only when the memory has grown
 	if( wasm.memory.buffer.byteLength > this._memSize ){
 		wasm.__collect();
@@ -281,7 +268,8 @@ njwsqlService.prototype.wasmCall = function( func, payload ){
 njwsqlService.prototype.set = function( v ){
 	///////////////////////////////
 	this.debugInit( v );
-	this.debugPerformanceInit('set');
+	this.statsInit( v );
+	this.statsStart( 'set' );
 	///////////////////////////////
 	let reset = false;
 	///////////////////////////////
@@ -300,8 +288,6 @@ njwsqlService.prototype.set = function( v ){
 	if( v['formatDate'] ){
 		this._cfg.format.date.from = Object.assign( {}, this._cfg.format.date.from, v.formatDate.from );
 	}
-	///////////////////////////////
-	this.statsInit( v );
 	///////////////////////////////
 	let db = v.db || {};
 	///////////////////////////////
@@ -325,11 +311,12 @@ njwsqlService.prototype.set = function( v ){
 	}
 	///////////////////////////////
 	for( let tableName in db ){
+		///////////////////////////////
 		this.tableSet( tableName, db[tableName].column, db[tableName].data || [] );
-		this.debugPerformanceAdd( 'table "' + tableName + '" setup' );
+		this.statsAdd( 'table "' + tableName + '" setup' );
 	}
 	///////////////////////////////
-	this.debugPerformanceEnd();
+	this.statsEnd();
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -371,9 +358,53 @@ njwsqlService.prototype.tableSet = function( tableName, column, data ){
 /////////////////////////////////////////////////////////////////////////////////////////////
 njwsqlService.prototype.reset = function( v ){
 	///////////////////////////////
+	this.statsStart('reset');
+	///////////////////////////////
 	v.reset = true;
 	///////////////////////////////
 	this.set( v );
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+njwsqlService.prototype.export = function( query={}, stringify=true ){
+	///////////////////////////////
+	this.statsStart('export', query);
+	///////////////////////////////
+	let DB = {};
+	let from = String( query.from || '' ).split(',').map( v => v.trim() ).filter( v => v!='' );
+	if( from.length==0 ){
+		from = Object.keys(this.DB);
+	}
+	///////////////////////////////
+	for( let i=0, ti=from.length; i<ti; i++ ){
+		///////////////////////////////
+		const tableName = from[i];
+		///////////////////////////////
+		if( !this.DB[tableName] ){
+			/////////////////////////////// Table name "#0#" is not valid!
+			this.throwError('export', 'JS-004001', [tableName]);
+		}
+		///////////////////////////////
+		const column = {};
+		const cfgColumn = this.DB[tableName].cfg.column;
+		for( let key in cfgColumn ){
+			column[key] = {'type': cfgColumn[key].type};
+		}
+		///////////////////////////////
+		DB[tableName] = {
+						'column': column,
+						'data': this.wasmCall( 'exportTable', tableName ).data,
+		};
+		///////////////////////////////
+	}
+	///////////////////////////////
+	if( stringify===true ){
+		DB = JSON.stringify(DB, null, 2);
+	}
+	///////////////////////////////
+	this.statsEnd();
+	///////////////////////////////
+	return DB;
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -385,11 +416,11 @@ njwsqlService.prototype.reset = function( v ){
  * Runs the query: validates the parameters and calls the command function (commandSelect, ...).
  *
  * @param {Object} query
- * @return {Array|Object|Boolean} rows (select) / row or false (selectrow) / IDs (update) / {table: Set(IDs)} (delete)
+ * @return {Array|Object|Boolean} rows (select) / row or false (selectrow) / IDs (update) / {table: [IDs]} (delete)
 */
 njwsqlService.prototype.query = function( query ){
 	///////////////////////////////
-	this._cache.queryID++;
+	this.statsStart( query.command, query );
 	///////////////////////////////
 	for( let key in query ){
 		///////////////////////////////
@@ -423,38 +454,11 @@ njwsqlService.prototype.query = function( query ){
 		}
 	}
 	///////////////////////////////
-	this.debugPerformanceInit( query.command, query );
-	this._last = false;
-	///////////////////////////////
 	const result = this[command.func]( query );
 	///////////////////////////////
-	const queryKey = this.queryKey( this._cache.queryID );
-	this._cache.query = {};
-	this._cache.query[queryKey] = {'Key': queryKey, 'running': false, '_query': query, '_rows': result, '_select': this._last};
-	///////////////////////////////
-	this.debugPerformanceEnd();
+	this.statsEnd();
 	///////////////////////////////
 	return result;
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.queryKey = function( ID=false ){
-	///////////////////////////////
-	if( ID===false ){
-		ID = String(this._cache.queryID);
-	}
-	///////////////////////////////
-	return 'query' + String(ID);
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.queryGet = function( queryKey=false ){
-	///////////////////////////////
-	if( queryKey===false ){
-		queryKey = this.queryKey( this._cache.queryID );
-	}
-	///////////////////////////////
-	return this._cache.query[queryKey];
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -484,22 +488,19 @@ njwsqlService.prototype.commandSelect = function( query ){
 	]);
 	///////////////////////////////
 	const rows = this.rowsBuild( result, query );
-	this.debugPerformanceAdd( 'result format' );
 	///////////////////////////////
-	this._last = {'cols': result.cols, 'types': result.types};
-	this.statsSet( result.stats );
-	this.statsDebug();
+	this.statsAdd( 'result format' );
+	this.statsResults( result.stats );
 	///////////////////////////////
-	return rows;
+	return {'command':'select', 'rows':rows};
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
 njwsqlService.prototype.commandSelectRow = function( query, limit='1' ){
 	///////////////////////////////
-	/////////////////////////////// A copy: the query object of the caller is not changed
-	const rows = this.commandSelect( {...query, 'limit': limit} );
+	const result = this.commandSelect( {...query, 'limit': limit} );
 	///////////////////////////////
-	return rows.length>0 ? rows[0] : false;
+	return {'command':'selectRow', 'row':(result.rows.length>0 ? result.rows[0] : false)};
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -537,11 +538,10 @@ njwsqlService.prototype.commandUpdate = function( query ){
 	///////////////////////////////
 	cfg.primaryMax = result.pm;
 	this.DB[tableName].rows = result.n;
-	this._updated = {};
-	this._updated[tableName] = result.ids;
+	///////////////////////////////
 	this.storageUpdate();
 	///////////////////////////////
-	return result.ids;
+	return {'command':'update', 'updated': result.ids};
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -556,16 +556,15 @@ njwsqlService.prototype.commandDelete = function( query ){
 	]);
 	///////////////////////////////
 	const deleted = {};
-	this._updated = {};
 	for( let tableName in result.del ){
-		deleted[tableName] = new Set( result.del[tableName] );
-		this._updated[tableName] = result.del[tableName];
+		///////////////////////////////
+		deleted[tableName] = result.del[tableName];
 		this.DB[tableName].rows = result.n;
 	}
 	///////////////////////////////
 	this.storageUpdate();
 	///////////////////////////////
-	return deleted;
+	return {'command':'delete', 'deleted':deleted};
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -807,59 +806,13 @@ njwsqlService.prototype.dateFormat = function( p, pattern ){
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 
-
-/////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Storage / Export
- */
-njwsqlService.prototype.export = function( query={}, stringify=true ){
-	///////////////////////////////
-	const DB = {};
-	///////////////////////////////
-	let from = String( query.from || '' ).split(',').map( v => v.trim() ).filter( v => v!='' );
-	if( from.length==0 ){
-		from = Object.keys(this.DB);
-	}
-	///////////////////////////////
-	for( let i=0, ti=from.length; i<ti; i++ ){
-		///////////////////////////////
-		const tableName = from[i];
-		///////////////////////////////
-		if( !this.DB[tableName] ){
-			/////////////////////////////// Table name "#0#" is not valid!
-			this.throwError('export', 'JS-004001', [tableName]);
-		}
-		///////////////////////////////
-		const column = {};
-		const cfgColumn = this.DB[tableName].cfg.column;
-		for( let key in cfgColumn ){
-			column[key] = {'type': cfgColumn[key].type};
-		}
-		///////////////////////////////
-		DB[tableName] = {
-							'column': column,
-							'data': this.wasmCall( 'exportTable', tableName ).data,
-		};
-		///////////////////////////////
-	}
-	///////////////////////////////
-	if( stringify===true ){
-		return JSON.stringify(DB, null, 2);
-	}
-	return DB;
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-
 /////////////////////////////////////////////////////////////////////////////////////////////
 njwsqlService.prototype.storageUpdate = function(){
 	///////////////////////////////
 	if( this._cfg.storage===true ){
 		///////////////////////////////
 		this.storageSet( {'db': this.export({}, false)} );
-		this.debugPerformanceAdd( 'storage update' );
+		this.statsAdd( 'storage update' );
 	}
 	///////////////////////////////
 };
@@ -911,6 +864,12 @@ njwsqlService.prototype.throwError = function( func, errorCode, replace=false ){
 		}
 	}
 	///////////////////////////////
+	this.statsError({
+					'code': errorCode,
+					'func': func,
+					'message': error
+	});
+	///////////////////////////////
 	throw new Error( errorCode + ' njwsqlService.' + func + ': ' + error );
 	///////////////////////////////
 };
@@ -940,85 +899,31 @@ njwsqlService.prototype.toInt = function( n, def=0 ){
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Debug -> phase timings and log tables, printed in the console (debug: true) or passed
- * to the function given to set (debug: function( log ){...}) as an object with a "type" field:
- * 'performance', 'stats', 'select', 'update', 'table', 'clear'.
- */
 njwsqlService.prototype.debugInit = function( v ){
 	/////////////////////////////// Without the debug key the previous setting is kept
 	if( v['debug']===true || v['debug']===false || typeof v['debug'] === 'function' || v['debug']==='internal' ){
 		this.debug = v.debug;
 	}
-	/////////////////////////////// The module reports the phases only with debug on
-	this._wasm.setDebug( this.debug ? 1 : 0 );
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.debugPerformanceInit = function( title, info=false ){
-	///////////////////////////////
-	if( this.debug===false ) return;
-	///////////////////////////////
-	this._performance = {
-							'function': title,
-							'info': info,
-							'start': performance.now(),
-							'inner': 0,
-							'end': 0,
-							'step': []
-	};
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.debugPerformanceAdd = function( func ){
-	///////////////////////////////
-	if( this.debug===false ) return;
-	///////////////////////////////
-	let timeD = Number(this._performance.start);
-	if( this._performance.inner ){
-		timeD = Number(this._performance.inner);
-	}
-	this._performance.inner = performance.now();
-	timeD = this._performance.inner - timeD;
-	///////////////////////////////
-	this._performance.step.push( {'func':func, 'time':timeD} );
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.debugPerformanceEnd = function(){
-	///////////////////////////////
-	if( this.debug===false ) return;
-	///////////////////////////////
-	this._performance.end = performance.now();
-	this._performance.time = this._performance.end - this._performance.start;
+njwsqlService.prototype.debugLog = function( type, data ){
 	///////////////////////////////
 	if( typeof this.debug==='function' ){
 		///////////////////////////////
-		this.debug( {
-						type: 'performance',
-						...this._performance
-	 				} );
+		this.debug({
+					'type': type,
+					...data
+		});
 
 	} else if( this.debug===true ){
 		///////////////////////////////
-		console.log( 'LOG njwsqlService.performance', this._performance )
+		console.log( 'LOG njwsqlService.' + data.func, data );
 	}
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.debugPerformanceGet = function(){
-	///////////////////////////////
-	if( this.debug===false ) return;
-	///////////////////////////////
-	return this._performance;
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Log table {title, data: [ {column: value, ...}, ... ]}
- * type: 'stats' | 'select' | 'update' | 'table'
- */
-njwsqlService.prototype.debugTableLog = function( type, debugTable ){
+njwsqlService.prototype.debugLogTable = function( type, debugTable ){
 	///////////////////////////////
 	if( typeof this.debug==='function' ){
 		///////////////////////////////
@@ -1035,13 +940,74 @@ njwsqlService.prototype.debugTableLog = function( type, debugTable ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
+njwsqlService.prototype.debugTable = function(){
+	///////////////////////////////
+	if( this.debug===false ) return;
+	///////////////////////////////
+	let tableList = [];
+	///////////////////////////////
+	if( arguments.length==0 ){
+		/////////////////////////////// All tables
+		tableList = Object.keys(this.DB);
+	} else {
+		/////////////////////////////// Only the tables passed as arguments
+		for( let i=0, ti=arguments.length; i<ti; i++ ){
+			const tableName = arguments[i];
+			if( this.DB[tableName] ){
+				tableList.push( tableName );
+			} else {
+				/////////////////////////////// Table name "#0#" is not valid!
+				this.throwError( 'logTable', 'JS-004001', [tableName] );
+			}
+		}
+	}
+	///////////////////////////////
+	const lang = this._cfg.lang.label;
+	const debugTableList = [];
+	///////////////////////////////
+	for( let i=0, ti=tableList.length; i<ti; i++ ){
+		///////////////////////////////
+		const tableName = tableList[i];
+		const table = this.DB[tableName];
+		const debugTable = {
+							'title': lang.table + ': ' + tableName,
+							'data': [],
+		};
+		const [col1, col2] = lang.tableList;
+		///////////////////////////////
+		for( let key in table.cfg.column ){
+			///////////////////////////////
+			const col = table.cfg.column[key];
+			let type = col.type;
+			if( col.type==='primary' ){
+				type += ' (' + table.cfg.primaryMax + ')';
+			}
+			///////////////////////////////
+			debugTable.data.push({
+									[col1]: key,
+									[col2]: type,
+							});
+		}
+		/////////////////////////////// Footer
+		debugTable.data.push({
+							[col1]: lang.rows,
+							[col2]: table.rows,
+						});
 
+		///////////////////////////////
+		this.debugLogTable( 'table', debugTable );
+		///////////////////////////////
+		debugTableList.push( debugTable );
+		///////////////////////////////
+	}
+	///////////////////////////////
+	return debugTableList;
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Stats -> number of rows processed and returned (counted by the WASM module)
- */
 njwsqlService.prototype.statsInit = function( v={} ){
 	///////////////////////////////
 	if( v['stats']===false ){
@@ -1050,96 +1016,108 @@ njwsqlService.prototype.statsInit = function( v={} ){
 
 	} else if( v['stats']===true ){
 		///////////////////////////////
-		this.stats = {};
-		this.statsReset();
+		this.stats = {
+						'run': false
+		};
+
+	}
+	///////////////////////////////
+	this._wasm.setDebug( this.stats ? 1 : 0 );
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+njwsqlService.prototype.statsStart = function( func, info=false ){
+	///////////////////////////////
+	if( !this.stats ) return;
+	///////////////////////////////
+	if( this.stats.run===false ){
+		///////////////////////////////
+		const now = performance.now();
+		///////////////////////////////
+		this.stats = {
+						'func': func,
+						'info': info,
+						'run': true,
+						'start': now,
+						'inner': now,
+						'end': false,
+						'time':0,
+						'data': [],
+						'result': false,
+						'error': false,
+		}
+
+	} else {
+		///////////////////////////////
+		this.stats.func += ' -> ' + func;
 
 	}
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.statsReset = function(){
+njwsqlService.prototype.statsAdd = function( func, info=false ){
 	///////////////////////////////
 	if( !this.stats ) return;
 	///////////////////////////////
-	this.stats = {
-					'possible': 0,
-					'possibleLabel': [],
-					'processed': 0,
-					'finded': 0,
-					'returned': 0,
-	};
+	const now = performance.now();
+	this.stats.data.push( {
+							'func': func, 
+							'time': now - this.stats.inner,
+							'info': info
+						} );
+	///////////////////////////////					
+	this.stats.inner = now;
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * stats = [possible, processed, found, returned, [rows per table]]
- * (computed by the module only with debug on)
-*/
-njwsqlService.prototype.statsSet = function( stats ){
+njwsqlService.prototype.statsResults = function( stats ){
 	///////////////////////////////
 	if( !this.stats ) return;
 	///////////////////////////////
-	this.statsReset();
-	///////////////////////////////
-	if( stats ){
-		///////////////////////////////
-		this.stats = {
+	this.stats.result = {
 						'possible': stats[0],
 						'possibleLabel': stats[4],
 						'processed': stats[1],
 						'finded': stats[2],
 						'returned': stats[3],
 		};
-	}
+
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.statsGet = function(){
+njwsqlService.prototype.statsError = function( error ){
 	///////////////////////////////
 	if( !this.stats ) return;
+	if( this.stats.run!==true ) return;
 	///////////////////////////////
-	return this.stats;
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.statsDebug = function(){
-	///////////////////////////////
-	if( this.debug===false || this.stats===false ) return;
-	///////////////////////////////
-	const lang = this._cfg.lang.label;
-	const result = this.stats;
-	const debugTable = {
-						'title': lang.table + ': result process',
-						'data': [],
-	};
-	const debugData = ['possible', 'processed', 'finded', 'returned'];
-	const [col1, col2] = lang.stats;
-	///////////////////////////////
-	for( let i=0, ti=debugData.length; i<ti; i++ ){
-		///////////////////////////////
-		const d = debugData[i];
-		///////////////////////////////
-		debugTable.data.push( {
-								[col1]: lang.statsResult[d],
-								[col2]: result[d]
-		} );
-		///////////////////////////////
-	}
-	///////////////////////////////
-	this.debugTableLog( 'stats', debugTable );
-	///////////////////////////////
-	return debugTable;
+	this.stats.error = error;
+	this.statsAdd('Error ' + error.code + '; function ' + error.func + '; ' + error.message );
+	this.statsEnd();
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-
+njwsqlService.prototype.statsEnd = function(){
+	///////////////////////////////
+	if( !this.stats ) return;
+	if( this.stats.run!==true ) return;
+	///////////////////////////////
+	const now = performance.now();
+	///////////////////////////////
+	this.stats.end = now;
+	this.stats.time = now - this.stats.start;
+	this.stats.run = false;
+	///////////////////////////////
+	this.debugLog( 'stats', this.stats );
+	///////////////////////////////
+};	
+/////////////////////////////////////////////////////////////////////////////////////////////
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 /**
  * Log -> tables that can be requested from outside (only with debug on): results of the last
  * select, rows changed by the last update/delete, table structure, clear the log
-*/
+
 njwsqlService.prototype.logQuerySelect = function( queryKey=false ){
 	///////////////////////////////
 	if( !this.debug ) return;
@@ -1190,7 +1168,7 @@ njwsqlService.prototype.logQuerySelect = function( queryKey=false ){
 	debugTable.data.push( footRow );
 
 	///////////////////////////////
-	this.debugTableLog( 'select', debugTable );
+	this.debugLogTable( 'select', debugTable );
 	///////////////////////////////
 	return debugTable;
 	///////////////////////////////
@@ -1208,6 +1186,7 @@ njwsqlService.prototype.logUpdate = function(){
 	const [col1, col2] = lang.updateList;
 	///////////////////////////////
 	let updatedTot = 0;
+	/ *
 	for( let t in this._updated ){
 		///////////////////////////////
 		const updated = this._updated[t].length;
@@ -1219,6 +1198,7 @@ njwsqlService.prototype.logUpdate = function(){
 								[col2]: updated,
 						});
 	}
+						* /
 	/////////////////////////////// Footer
 	debugTable.data.push({
 							[col1]: lang.tot,
@@ -1226,11 +1206,12 @@ njwsqlService.prototype.logUpdate = function(){
 					});
 
 	///////////////////////////////
-	this.debugTableLog( 'update', debugTable );
+	this.debugLogTable( 'update', debugTable );
 	///////////////////////////////
 	return debugTable;
 	///////////////////////////////
 };
+
 /////////////////////////////////////////////////////////////////////////////////////////////
 njwsqlService.prototype.logTable = function(){
 	///////////////////////////////
@@ -1287,7 +1268,7 @@ njwsqlService.prototype.logTable = function(){
 						});
 
 		///////////////////////////////
-		this.debugTableLog( 'table', debugTable );
+		this.debugLogTable( 'table', debugTable );
 		///////////////////////////////
 		debugTableList.push( debugTable );
 		///////////////////////////////
@@ -1314,3 +1295,4 @@ njwsqlService.prototype.logClear = function(){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
+*/

@@ -6,21 +6,25 @@
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
+const examplesRoot = new URL( '../', document.currentScript.src );   // .../examples/
+/////////////////////////////////////////////////////////////////////////////////////////////
+
+/////////////////////////////////////////////////////////////////////////////////////////////
 examplesGui = function( v={} ){
 	///////////////////////////////
 	this._cfg = {
 				// Relative URLs: the site also works under /njwsql/examples/ on GitHub Pages
 				'menu': [
-							{'label':'Home', 				'url': './'},
-							{'label':'Getting started', 	'url': 'getting-started.html'},
-							{'label':'Select & filters', 	'url': 'select-and-filters.html'},
-							{'label':'Joins', 				'url': 'joins.html'},
-							{'label':'Grouping & functions', 'url': 'grouping.html'},
-							{'label':'Changing data', 		'url': 'changing-data.html'},
-							{'label':'Dates & formats', 	'url': 'dates.html'},
-							{'label':'Debug & performance', 'url': 'debug.html'},
-							{'label':'Errors', 				'url': 'errors.html'},
-							{'label':'Playground', 			'url': 'playground.html'}
+							{'label':'Home', 				'url': ''},
+							{'label':'Getting started', 	'url': 'views/getting-started.html'},
+							{'label':'Select & filters', 	'url': 'views/select-and-filters.html'},
+							{'label':'Joins', 				'url': 'views/joins.html'},
+							{'label':'Grouping & functions', 'url': 'views/grouping.html'},
+							{'label':'Changing data', 		'url': 'views/changing-data.html'},
+							{'label':'Dates & formats', 	'url': 'views/dates.html'},
+							{'label':'Debug & performance', 'url': 'views/debug.html'},
+							{'label':'Errors', 				'url': 'views/errors.html'},
+							{'label':'Playground', 			'url': 'views/playground.html'}
 				]
 	}
 	///////////////////////////////
@@ -48,11 +52,11 @@ examplesGui = function( v={} ){
 		///////////////////////////////
 		this._JDB = new njwsqlService();
 		this._JDB.set( {
-							...examplesData,
-							'debug': ( v ) => this.evStats( v ),
-							'stats': true
+						...examplesData,
+						'debug': ( v ) => this.evStats( v ),
+						'stats': true
 				} );
-		this._JDB.logTable();
+		this._JDB.debugTable();
 		///////////////////////////////
 		this._examples = v.examples;
 		///////////////////////////////
@@ -83,7 +87,7 @@ examplesGui.prototype.menuInit = function(){
 		}
 		///////////////////////////////
 		items.push( '<li>' +
-						'<a class="' + css + '" href="' + item.url + '">' + item.label + '</a>' +
+						'<a class="' + css + '" href="' + examplesRoot + item.url + '">' + item.label + '</a>' +
 					'</li>' );
 		///////////////////////////////
 	}
@@ -130,7 +134,7 @@ examplesGui.prototype.queryInit = function(){
 	this._dom.query = query;
 	this._dom.qTodo = document.querySelector('.content-body .query-todo'),
 	this._dom.qInfo = document.querySelector('.content-body .query-info'),
-	this._dom.qSql = document.querySelector('.content-body .query-sql code'),
+	this._dom.qJs = document.querySelector('.content-body .query-js code'),
 	this._dom.qResult = document.querySelector('.content-body .query-result'),
 	///////////////////////////////
 	this._dom.qTodo.innerHTML = '<div class="hint">' +
@@ -183,98 +187,118 @@ examplesGui.prototype.evQueryToggle = function(){
 examplesGui.prototype.evQuery = function( ind ){
 	///////////////////////////////
 	const example = this._examples[ind];
-	let result = '';
-	let info = '';
-	let exampleDone = '';
 	///////////////////////////////
-	try {
+	if( example['type']=='playground' ){
 		///////////////////////////////
-		if( example['type']=='playground' ){
-			///////////////////////////////
-			this.evPlaygroundSet( example.query );
-			///////////////////////////////
-			return false;
-		}
-
+		this.evPlaygroundSet( example.query );
 		///////////////////////////////
-		this.statsEmpty();
-		
-		///////////////////////////////
-		let queryResult = [];
+		return false;
+	}
+	///////////////////////////////
+	this.statsStart();
+	///////////////////////////////
+	let result = [];
+	let exampleJs = '';
+	let exampleType = 'Query';
+	///////////////////////////////
+	try{
 		///////////////////////////////
 		if( example['type']=='query' || !example['type'] ){
 			///////////////////////////////
-			exampleDone = 'query(' + JSON.stringify(example.query, null, 2) + ')';
+			exampleJs = '{\n\tquery: ' + this.formatJs( example.query, '\t' ) + '\n}';
 			///////////////////////////////
-			queryResult = this._JDB.query( example.query );
-			///////////////////////////////
-			if( example.query.command=='update' ){
-				queryResult = [{[example.query.from]: queryResult[0]}]
-			}
+			result = this._JDB.query( example.query );
 			///////////////////////////////
 		} else if( example['type']=='func' ){
 			///////////////////////////////
-			exampleDone = this.formatIndent( example.func.toString(), true );			
+			exampleJs = this.formatIndent( example.func.toString(), true );
+			exampleType = 'Function';		
 			///////////////////////////////
-			queryResult = example.func( this._JDB );
+			result = example.func( this._JDB );
 		}
 		///////////////////////////////
-		if( queryResult && !Array.isArray(queryResult) ){
-			queryResult = [queryResult];
-		}
+	} catch( e ){
 		///////////////////////////////
-		if( Array.isArray(queryResult) ){
 
-			if( queryResult.length === 0 ){
-				///////////////////////////////
-				info = '<span class="query-empty">No rows</span>';
+	}
 
-			} else {
-				///////////////////////////////
-				const cols = Object.keys(queryResult[0]);
-				///////////////////////////////
-				result = '<div class="h4">Results</div>' +
-						 '<table class="table">' +
+	//console.error( result )
+
+	///////////////////////////////
+	let table = false;
+	let infoHtml = '';
+	let resultHtml = '';
+	///////////////////////////////
+	if( result['command']=='select' ){
+		table = result.rows;
+		infoHtml = 'Command SELECT';
+
+	} else if( result['command']=='selectRow' ){
+		table = [result.row];
+		infoHtml = 'Command SELECT ROW';
+
+	} else if( result['command']=='update' ){
+		table = result.updated.map( id => { return {'ID': id}; } );
+		infoHtml = 'Command UPDATE';
+
+	} else if( result['command']=='delete' ){
+		table = [];
+		for( t in result.deleted ){
+			table = [...result.deleted[t].map( id => { return {'ID': id, 'table': t}; } ), ...table];
+		}
+		infoHtml = 'Command DELETE';
+
+	} else {
+		///////////////////////////////
+		resultHtml = '<div class="h5">Exported data-set</div>' +
+					 '<pre>' + 
+					 	'<code class="language-javascript">' + 
+					 		this.formatJs(result) + 
+						'</code>' + 
+					'</pre>';
+
+	}
+
+	
+	///////////////////////////////
+	if( table ){
+		if( table.length==0 ){
+			///////////////////////////////
+			resultHtml = '<div class="h4">Results</div>' +
+						 '<div class="query-empty">No rows</div>';
+
+		} else {
+			///////////////////////////////
+			const cols = Object.keys(table[0]);
+			///////////////////////////////
+			resultHtml = '<div class="h4">Results</div>' +
+						'<table class="table">' +
 							'<thead>' +
 								'<tr>' +
 									cols.map( c => '<th>' + c + '</th>' ).join('') +
 								'</tr>' +
 							'</thead>' +
 							'<tbody>' +
-								queryResult.map( r => '<tr>' + cols.map( c => '<td>' + this.formatHtml(r[c]) + '</td>' ).join('') + '</tr>' ).join('') +
+								table.map( r => '<tr>' + cols.map( c => '<td>' + this.formatHtml(r[c]) + '</td>' ).join('') + '</tr>' ).join('') +
 							'</tbody>' +
-						 '</table>';
-				///////////////////////////////
-				const stats = this._JDB.statsGet();
-				const perf = this._JDB.debugPerformanceGet();
-				info = queryResult.length + ' rows in ' + (perf.time < 10 ? perf.time.toFixed(2) : perf.time.toFixed(0)) + ' ms' + '<br>' +
-						'Possible: ' + this.formatN(stats.possible) + '; processed: ' + this.formatN(stats.processed);
-
-
-				///////////////////////////////
-			}
-
-		} else {
+						'</table>';
 			///////////////////////////////
-			info = '<span class="query-empty">No rows</span>';
-
 		}
-		///////////////////////////////
-	} catch( e ){
-		///////////////////////////////
-		info = '<span class="query-error">Error: ' + e.message + '</span>';
-
 	}
+
+
 	///////////////////////////////
-	info = '<h3 class="h3">Query example: ' + String(example.label) + '</h3>' + info;
+	infoHtml = '<h3 class="h3">' + exampleType + ' example: ' + String(example.label) + '</h3>' + 
+				infoHtml;
 	///////////////////////////////
 	this._dom.query.classList.add('done');
-	this._dom.qInfo.innerHTML = info;
-	this._dom.qSql.textContent = exampleDone;
-	this._dom.qResult.innerHTML = result;
+	this._dom.qInfo.innerHTML = infoHtml;
+	this._dom.qJs.textContent = exampleJs;
+	this._dom.qResult.innerHTML = resultHtml;
 
 	///////////////////////////////
-	this.highlight( this._dom.qSql );
+	this.highlight( this._dom.qJs );
+	this.highlight( this._dom.qResult.querySelector('code') );
 
 	///////////////////////////////
 	document.querySelectorAll('.content-info a.active')
@@ -287,7 +311,8 @@ examplesGui.prototype.evQuery = function( ind ){
 	if( exampleSel ){
 		exampleSel.classList.add('active');
 	}
-
+	///////////////////////////////
+	this.statsEnd();
 	///////////////////////////////
 	return false;
 	///////////////////////////////
@@ -308,52 +333,52 @@ examplesGui.prototype.statsInit = function( v ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
+examplesGui.prototype.statsStart = function(){
+	///////////////////////////////
+	if( this._dom.stats===false ) return;
+	///////////////////////////////
+	this._dom.stats.innerHTML = '';
+	///////////////////////////////
+	this._stats = {
+					'counter': 0,
+					'time': 0,
+					'html': '',
+	};
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
 examplesGui.prototype.evStats = function( v ){
 	///////////////////////////////
-
-	
-	console.error( 'evStats', v );
-
-
-	if( v.type=='performance' && v.function!='set' && this._dom.stats ){
-		///////////////////////////////
-		let html = String(this._dom.stats.innerHTML);
-		///////////////////////////////
-		if( html=='' ){
-			///////////////////////////////
-			html = '<p></p>' + '<div class="h4">Performance table</div>';
-
-		}
-		///////////////////////////////
-		html += '<table class="table">' + 
+	if( this._dom.stats===false || v.type!='stats' || v.func=='set' ) return;
+	///////////////////////////////
+	let html = '<p>Command ' + v.func + '</p>' + 
+				'<table class="table">' + 
 					'<thead>' +
 						'<tr><th>Time</th><th>Process</th></tr>' +
 					'</thead>' + 
 					'<tbody>' +
-						v.step.map( s => '<tr><td>' + this.formatTimeMs(s.time) + 'ms</td><td>' + s.func + '</td></tr>').join('') +
+						v.data.map( s => '<tr><td>' + this.formatTimeMs(s.time) + 'ms</td><td>' + s.func + '</td></tr>').join('') +
 					'</tbody>' + 
 					'<tfoot>' + 
-						'<tr><th>' + this.formatTimeMs(v.end - v.start) + 'ms</th><th>Total time</th></tr>' + 
+						'<tr><th>' + this.formatTimeMs(v.time) + 'ms</th><th>Total time</th></tr>' + 
 					'</tfoot>' + 
 				'</table>';
-
-		//console.error( 'evStats', v, html );
-
-		///////////////////////////////
-		this._dom.stats.innerHTML = html;
-
-		///////////////////////////////
-	}
+	///////////////////////////////
+	this._stats.counter++;
+	this._stats.time += v.time;
+	this._stats.html += html;
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-examplesGui.prototype.statsEmpty = function(){
+examplesGui.prototype.statsEnd = function(){
 	///////////////////////////////
-	if( this._dom.stats ){
-		///////////////////////////////
-		this._dom.stats.innerHTML = '';
-
-	}
+	if( this._dom.stats===false ) return;
+	///////////////////////////////
+	const html = '<p></p>' + 
+					'<div class="h4">Stats</div>' + 
+					this._stats.html;
+	///////////////////////////////
+	this._dom.stats.innerHTML = html;
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -395,7 +420,7 @@ examplesGui.prototype.playgroundInit = function(){
 /////////////////////////////////////////////////////////////////////////////////////////////
 examplesGui.prototype.evPlaygroundSet = function( query ){
 	///////////////////////////////
-	this._dom.playground.value = JSON.stringify( query, null, 2 );
+	this._dom.playground.value = this.formatJs( query );
 	///////////////////////////////
 	this._dom.query.classList.remove('done');
 	///////////////////////////////
@@ -441,6 +466,21 @@ examplesGui.prototype.codeInit = function(){
 	///////////////////////////////
 	const codes = document.querySelectorAll('textarea.code');
 	///////////////////////////////
+	if( window.hljs && typeof CopyButtonPlugin !== 'undefined' ){
+		///////////////////////////////
+		hljs.addPlugin( new CopyButtonPlugin({ 'autohide': false }) );
+		hljs.addPlugin({
+						'after:highlightElement': ( {el} ) => {
+							const btn = el.parentElement.querySelector('.hljs-copy-button');
+							if( btn ){ 
+								btn.type = 'button';
+								btn.title = 'Copy the code';
+							}
+						}
+					});
+		///////////////////////////////
+	}
+	///////////////////////////////
 	codes.forEach( (dom) => {
 		///////////////////////////////
 		const pre = document.createElement('pre');
@@ -458,7 +498,7 @@ examplesGui.prototype.codeInit = function(){
 /////////////////////////////////////////////////////////////////////////////////////////////
 examplesGui.prototype.highlight = function( dom ){
 	/////////////////////////////// Without the CDN (offline) the code stays plain text
-	if( window.hljs ){
+	if( window.hljs && dom ){
 		///////////////////////////////
 		delete dom.dataset.highlighted;
 		hljs.highlightElement(dom);
@@ -508,5 +548,31 @@ examplesGui.prototype.formatTimeMs = function( n ){
 	return n.toFixed(3);
 	///////////////////////////////
 };
-
+/////////////////////////////////////////////////////////////////////////////////////////////
+examplesGui.prototype.formatJs = function( v, indent='' ){
+	///////////////////////////////
+	const next = indent + '\t';
+	///////////////////////////////
+	if( typeof v==='string' ){
+		return "'" + v.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+	}
+	///////////////////////////////
+	if( Array.isArray(v) ){
+		return '[' + v.map( (x) => this.formatJs(x, indent) ).join(', ') + ']';
+	}
+	///////////////////////////////
+	if( v && typeof v==='object' ){
+		const keys = Object.keys(v);
+		if( keys.length==0 ) return '{}';
+		const width = Math.max( ...keys.map( (k) => k.length ) );
+		return '{\n' +
+				keys.map( (k) => {
+					const key = /^[A-Za-z_$][\w$]*$/.test(k) ? k : "'" + k + "'";
+					return next + (key + ':').padEnd(width + 2) + this.formatJs(v[k], next);
+				}).join(',\n') +
+				'\n' + indent + '}';
+	}
+	///////////////////////////////
+	return String(v);
+};
 /////////////////////////////////////////////////////////////////////////////////////////////

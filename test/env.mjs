@@ -50,5 +50,5 @@ export { testDbConfig } from './data.mjs';
 
 /** Normalizes a result (also from another realm) into comparable JSON */
 export function normalize(v) {
-	return JSON.parse(JSON.stringify(v, (k, x) => (Object.prototype.toString.call(x) === '[object Set]' ? { $set: Array.from(x) } : x)) ?? 'null');
+	return JSON.parse(JSON.stringify(v, (k, x) => (Object.prototype.toString.call(x) === '[object Set]' ? Array.from(x) : x)) ?? 'null');
 }

@@ -26,7 +26,8 @@
     "build": "node scripts/build.mjs",
     "test": "node test/run.mjs",
     "serve": "http-server . -a 127.0.0.1 -p 8000 -c-1 -o /examples/",
-    "demo-data": "node scripts/gen-demo-data.mjs 1000 80 400 3000"
+    "demo-data": "node scripts/gen-demo-data.mjs 1000 80 400 3000",
+	"dev": "npm run build && http-server . -a 127.0.0.1 -p 8000 -c-1"
   },
   "repository": {
     "type": "git",

@@ -112,6 +112,7 @@ single-quoted strings, case-insensitive keywords.
 - Only the columns declared in `column` are read. Missing keys become `null`.
 - Storage format: `{db: {table: {column, data}}}` under the key `njwsqlService-<name>`. As in the reference,
   it is written only after insert, update and delete.
+- `delete` returns `{table: [ids]}` with an array of IDs, instead of the `Set` of the reference.
 - `queryGet()` keeps only the last query (`{_query, _rows}`).
 - No dependencies, and no automatic instance: create it with `new njwsqlService()`. Error messages are in
   `_cfg.lang.error`.
