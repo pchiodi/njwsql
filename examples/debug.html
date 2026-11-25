@@ -139,16 +139,13 @@
 
 					<a class="query-anchor" id="content-query"></a>
 
-					<div class="query-todo">
-						<div class="hint">
-							Choose an example from the list on the right. The last one is a speed test on 100,000 rows generated
-							on the fly: it takes a moment.
-						</div>
-					</div>
+					<div class="query-todo"></div>
 
 					<div class="query-info"></div>
 					<pre class="query-sql"><code class="language-javascript"></code></pre>
 					<div class="query-result"></div>
+
+					<div class="query-stats"></div>
 
 				</div>
 			</div>
@@ -204,11 +201,12 @@
 									'type': 'func',
 									'func': function( $JDB ){
 										const logs = [];
+										const debugCurrent = $JDB.debug;
 										$JDB.set({ debug: (log) => logs.push(log) });
 										$JDB.query({ command: 'select', select: 'title', from: 'book', where: 'year=2015' });
 										$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });
 										$JDB.logUpdate();
-										$JDB.set({ debug: true });
+										$JDB.set({ debug: debugCurrent });
 										return logs.map( (log) => ({ type: log.type, title: log.title || log.function, time: log.time ? log.time.toFixed(3) + ' ms' : '' }) );
 									}
 								},

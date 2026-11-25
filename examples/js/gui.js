@@ -30,14 +30,16 @@ examplesGui = function( v={} ){
 				'content': document.querySelector('.container'),
 				'title': document.querySelector('.content-body h1'),
 
-				'query': document.querySelector('.content-body .query'),
-				'qInfo': document.querySelector('.content-body .query-info'),
-				'qSql': document.querySelector('.content-body .query-sql code'),
-				'qResult': document.querySelector('.content-body .query-result'),
+				'query': false,
+
+				'playground': false,
+
+				'stats': false,
 	}
 	///////////////////////////////
-	this.buildMenu();
-	this.buildCode();
+	this.menuInit();
+	this.statsInit();
+	this.codeInit();
 	///////////////////////////////
 	this._JDB = false;
 	this._examples = false;
@@ -54,14 +56,14 @@ examplesGui = function( v={} ){
 		///////////////////////////////
 		this._examples = v.examples;
 		///////////////////////////////
-		this.buildExamples();
-		this.buildPlayground();
+		this.queryInit();
+		this.playgroundInit();
 		///////////////////////////////
 	}
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-examplesGui.prototype.buildMenu = function(){
+examplesGui.prototype.menuInit = function(){
 	///////////////////////////////
 	const current = this.menuPathName( window.location.pathname );
 	let items = [];
@@ -118,7 +120,24 @@ examplesGui.prototype.menuPathName = function( url ){
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-examplesGui.prototype.buildExamples = function(){
+examplesGui.prototype.queryInit = function(){
+	///////////////////////////////
+	const query = document.querySelector('.content-body .query');
+	if( !query ){
+		return;
+	}
+	///////////////////////////////
+	this._dom.query = query;
+	this._dom.qTodo = document.querySelector('.content-body .query-todo'),
+	this._dom.qInfo = document.querySelector('.content-body .query-info'),
+	this._dom.qSql = document.querySelector('.content-body .query-sql code'),
+	this._dom.qResult = document.querySelector('.content-body .query-result'),
+	///////////////////////////////
+	this._dom.qTodo.innerHTML = '<div class="hint">' +
+									'Try it on the example database: choose a query from the list on the right.' + 
+									'You will see the query object, the rows found, the time it took and how many rows the engine examined.' +
+								'</div>';
+
 	///////////////////////////////
 	let items = [];
 	///////////////////////////////
@@ -141,8 +160,8 @@ examplesGui.prototype.buildExamples = function(){
 	links.forEach( (link, index) => {
 		link.addEventListener('click', () => {
 											///////////////////////////////
-											this.evExample( index );
-											this.evInfoToggle();
+											this.evQuery( index );
+											this.evQueryToggle();
 										});
 	});
 
@@ -150,18 +169,18 @@ examplesGui.prototype.buildExamples = function(){
 	document.querySelector('.content-info .btn-info')
 			.addEventListener('click', () => {
 										///////////////////////////////
-										this.evInfoToggle();
+										this.evQueryToggle();
 			});
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-examplesGui.prototype.evInfoToggle = function(){
+examplesGui.prototype.evQueryToggle = function(){
 	///////////////////////////////
 	document.querySelector('.content-info').classList.toggle('show');
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-examplesGui.prototype.evExample = function( ind ){
+examplesGui.prototype.evQuery = function( ind ){
 	///////////////////////////////
 	const example = this._examples[ind];
 	let result = '';
@@ -176,6 +195,9 @@ examplesGui.prototype.evExample = function( ind ){
 			///////////////////////////////
 			return false;
 		}
+
+		///////////////////////////////
+		this.statsEmpty();
 		
 		///////////////////////////////
 		let queryResult = [];
@@ -192,7 +214,7 @@ examplesGui.prototype.evExample = function( ind ){
 			///////////////////////////////
 		} else if( example['type']=='func' ){
 			///////////////////////////////
-			exampleDone = example.func.toString().replace(/^\t{1,9}/gm, '');			
+			exampleDone = this.formatIndent( example.func.toString(), true );			
 			///////////////////////////////
 			queryResult = example.func( this._JDB );
 		}
@@ -211,14 +233,18 @@ examplesGui.prototype.evExample = function( ind ){
 				///////////////////////////////
 				const cols = Object.keys(queryResult[0]);
 				///////////////////////////////
-				result = '<table class="table">' +
-							'<tr>' +
-								cols.map( c => '<th>' + c + '</th>' ).join('') +
-							'</tr>' +
-							queryResult.map( r => '<tr>' + cols.map( c => '<td>' + this.formatHtml(r[c]) + '</td>' ).join('') + '</tr>' ).join('') +
-						'</table>';
+				result = '<div class="h4">Results</div>' +
+						 '<table class="table">' +
+							'<thead>' +
+								'<tr>' +
+									cols.map( c => '<th>' + c + '</th>' ).join('') +
+								'</tr>' +
+							'</thead>' +
+							'<tbody>' +
+								queryResult.map( r => '<tr>' + cols.map( c => '<td>' + this.formatHtml(r[c]) + '</td>' ).join('') + '</tr>' ).join('') +
+							'</tbody>' +
+						 '</table>';
 				///////////////////////////////
-
 				const stats = this._JDB.statsGet();
 				const perf = this._JDB.debugPerformanceGet();
 				info = queryResult.length + ' rows in ' + (perf.time < 10 ? perf.time.toFixed(2) : perf.time.toFixed(0)) + ' ms' + '<br>' +
@@ -240,7 +266,7 @@ examplesGui.prototype.evExample = function( ind ){
 
 	}
 	///////////////////////////////
-	info = '<h3 class="h3">' + example.label + '</h3>' + info;
+	info = '<h3 class="h3">Query example: ' + String(example.label) + '</h3>' + info;
 	///////////////////////////////
 	this._dom.query.classList.add('done');
 	this._dom.qInfo.innerHTML = info;
@@ -269,17 +295,72 @@ examplesGui.prototype.evExample = function( ind ){
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+examplesGui.prototype.statsInit = function( v ){
+	///////////////////////////////
+	const stats = document.querySelector('.query .query-stats');
+	if( !stats ){
+		return;
+	}
+	///////////////////////////////
+	this._dom.stats = stats;
+	///////////////////////////////
+};
 /////////////////////////////////////////////////////////////////////////////////////////////
 examplesGui.prototype.evStats = function( v ){
+	///////////////////////////////
 
-	console.error( v )
+	
+	console.error( 'evStats', v );
 
+
+	if( v.type=='performance' && v.function!='set' && this._dom.stats ){
+		///////////////////////////////
+		let html = String(this._dom.stats.innerHTML);
+		///////////////////////////////
+		if( html=='' ){
+			///////////////////////////////
+			html = '<p></p>' + '<div class="h4">Performance table</div>';
+
+		}
+		///////////////////////////////
+		html += '<table class="table">' + 
+					'<thead>' +
+						'<tr><th>Time</th><th>Process</th></tr>' +
+					'</thead>' + 
+					'<tbody>' +
+						v.step.map( s => '<tr><td>' + this.formatTimeMs(s.time) + 'ms</td><td>' + s.func + '</td></tr>').join('') +
+					'</tbody>' + 
+					'<tfoot>' + 
+						'<tr><th>' + this.formatTimeMs(v.end - v.start) + 'ms</th><th>Total time</th></tr>' + 
+					'</tfoot>' + 
+				'</table>';
+
+		//console.error( 'evStats', v, html );
+
+		///////////////////////////////
+		this._dom.stats.innerHTML = html;
+
+		///////////////////////////////
+	}
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+examplesGui.prototype.statsEmpty = function(){
+	///////////////////////////////
+	if( this._dom.stats ){
+		///////////////////////////////
+		this._dom.stats.innerHTML = '';
+
+	}
+	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-examplesGui.prototype.buildPlayground = function(){
+examplesGui.prototype.playgroundInit = function(){
 	///////////////////////////////
 	const playground = document.querySelector('textarea.playground-input');
 	if( !playground ){
@@ -335,7 +416,7 @@ examplesGui.prototype.evPlaygroundRun = function(){
 								'query': query
 		};
 		///////////////////////////////
-		this.evExample( ind );
+		this.evQuery( ind );
 		///////////////////////////////
 	} catch( e ){
 		///////////////////////////////
@@ -355,22 +436,18 @@ examplesGui.prototype.evPlaygroundReset = function(){
 
 
 
-
-
 /////////////////////////////////////////////////////////////////////////////////////////////
-examplesGui.prototype.buildCode = function(){
+examplesGui.prototype.codeInit = function(){
 	///////////////////////////////
 	const codes = document.querySelectorAll('textarea.code');
 	///////////////////////////////
 	codes.forEach( (dom) => {
-		/////////////////////////////// Removes the first and last empty lines and the common indentation
-		const lines = dom.value.replace(/^\s*\n|\n\s*$/g, '').split('\n');
-		const indent = Math.min( ...lines.filter( l => l.trim() ).map( l => l.match(/^\s*/)[0].length ) );
 		///////////////////////////////
 		const pre = document.createElement('pre');
 		const code = document.createElement('code');
+		///////////////////////////////
 		code.className = 'language-' + (dom.dataset.lang || 'javascript');
-		code.textContent = lines.map( l => l.slice(indent) ).join('\n');
+		code.textContent = this.formatIndent(dom.value);
 		pre.appendChild(code);
 		dom.replaceWith(pre);
 		///////////////////////////////
@@ -410,9 +487,26 @@ examplesGui.prototype.formatHtml = function( v ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
+examplesGui.prototype.formatIndent = function( value, skipFirst=false ){
+	/////////////////////////////// Removes the first and last empty lines and the common indentation
+	const lines = value.replace(/^\s*\n|\n\s*$/g, '').split('\n');
+	const check = skipFirst ? lines.slice(1) : lines;
+	const indent = Math.min( ...check.filter( l => l.trim() ).map( l => l.match(/^\s*/)[0].length ) );
+	///////////////////////////////
+	return lines.map( (l, i) => (skipFirst && i==0) ? l : l.slice(indent) ).join('\n');
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
 examplesGui.prototype.formatN = function( n ){
 	///////////////////////////////
 	return n.toLocaleString('en-EN', { useGrouping: 'always' });
 	///////////////////////////////
 };
+/////////////////////////////////////////////////////////////////////////////////////////////
+examplesGui.prototype.formatTimeMs = function( n ){
+	///////////////////////////////
+	return n.toFixed(3);
+	///////////////////////////////
+};
+
 /////////////////////////////////////////////////////////////////////////////////////////////

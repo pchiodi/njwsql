@@ -36,7 +36,8 @@ body{ 	font-family:'Roboto', system-ui, sans-serif; font-size:1rem; padding:0; m
 
 .content-menu .h3,
 .content-info .h3{		padding:var(--nt-ph) var(--nt-ph); margin:0;	}
-.content-body section{	padding-top:var(--nt-ph);	}
+.content-body section{	padding-top:calc(var(--nt-ph) * 2);	}
+.content-body pre{		margin-bottom:0;		}
 
 /* */
 .menu{ 			list-style:none; margin:0; padding:0; overflow:hidden; overflow-y:auto; max-height:100%; }
@@ -50,6 +51,13 @@ body{ 	font-family:'Roboto', system-ui, sans-serif; font-size:1rem; padding:0; m
 
 
 /* */
+.query{
+
+	--nt-query-p:calc(var(--nt-ph) * 1.5);
+
+	border-radius:var(--nt-query-p); margin:2rem 0; padding:var(--nt-query-p); border:2px dashed #ccc;
+	
+}
 .query .query-todo{				}
 
 .query-anchor{	scroll-margin-top:calc(var(--nt-header-h) + var(--nt-ph));	}
@@ -62,7 +70,7 @@ body{ 	font-family:'Roboto', system-ui, sans-serif; font-size:1rem; padding:0; m
 .table{ 		border-collapse: collapse; font-size:14px; width:100%; }
 .table th, 
 .table td{ 		border:1px solid #ccc; padding: 3px 8px; text-align:left; vertical-align:top;	 }
-.table th{ 		background: #eee; }
+.table th{ 		background: #eee; 	}
 
 /* */
 .query.done .query-todo{	display:none;	}
