@@ -1,6 +1,6 @@
 {
   "name": "njwsql",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "SQL queries on JSON data, like a MySQL database in memory. Client and server, powered by WebAssembly",
   "license": "MPL-2.0",
@@ -27,7 +27,7 @@
     "test": "node test/run.mjs",
     "serve": "http-server . -a 127.0.0.1 -p 8000 -c-1 -o /examples/",
     "demo-data": "node scripts/gen-demo-data.mjs 1000 80 400 3000",
-	"dev": "npm run build && http-server . -a 127.0.0.1 -p 8000 -c-1"
+    "dev": "npm run build && http-server . -a 127.0.0.1 -p 8000 -c-1"
   },
   "repository": {
     "type": "git",

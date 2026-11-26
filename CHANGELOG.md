@@ -6,11 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-26
+
 ### Added
 
-- Examples organised in pages with a side menu: Home, Getting started, Select & filters, Joins,
-  Grouping & functions, Changing data, Dates & formats, Debug & performance, Errors and a Playground where you
-  can write and run your own queries.
+- Examples organised in pages with a side menu (`examples/index.html` and `examples/views/`): Getting started,
+  Select & filters, Joins, Grouping & functions, Changing data, Dates & formats, Debug & performance, Errors
+  and a Playground where you can write and run your own queries. Each example shows the query, the result and
+  the measure of every call; code blocks have a copy button.
+- `reset(config)`: drops all the tables (and the saved copy) and loads `config`, like
+  `set({...config, reset: true})`, without changing the object it receives.
+- `npm run dev`: builds and starts the local server without opening the browser.
 
 ### Fixed
 
@@ -39,9 +45,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   statistics were two separate logs, and `export()` added its phases to the previous measure.
   `debugPerformanceGet()` has been removed.
 - `logTable(...names)` is now `debugTable(tables = [], log = true)`, with the names in an array.
-  `debugStats(log = true)` returns the last measure, and logs it only with `log` true. `logQuerySelect()`, `logUpdate()`, `logClear()` and `queryGet()` have
-  been removed: the rows are in the result of `query()`, the phases and the counts in `debugStats()`.
-- `reset(config)`: like `set({...config, reset: true})`, without changing the object it receives.
+  `debugStats(log = true)` returns the last measure, and logs it only with `log` true. `logQuerySelect()`,
+  `logUpdate()`, `logClear()` and `queryGet()` have been removed: the rows are in the result of `query()`, the
+  phases and the counts in `debugStats()`.
 - `delete` returns the IDs of the deleted rows as an array for each table (`{ table: [ids] }`), like
   `update`, instead of a `Set`.
 - The demo moved from `index.html` and `demo/` to `examples/` (`examples/index.html`, `examples/js/data.js`, `examples/css/theme.css`).
@@ -70,5 +76,6 @@ First public release.
 - Interactive demo (`index.html`) on a sample library database.
 - Error messages with a code (`JS-0040xx`) for every invalid query.
 
-[Unreleased]: https://github.com/pchiodi/njwsql/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/pchiodi/njwsql/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/pchiodi/njwsql/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/pchiodi/njwsql/releases/tag/v0.1.0
