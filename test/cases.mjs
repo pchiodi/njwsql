@@ -136,7 +136,7 @@ export const FIXED = [
 export const ERRORS = [
 	['unknown column type', (db) => db.set({ db: { t: { column: { id: { type: 'primary' }, x: { type: 'foo' } }, data: [] } } }), 'JS-004000'],
 	['export of a missing table', (db) => db.export({ from: 'nope' }), 'JS-004001'],
-	['logTable of a missing table', (db) => { db.set({ debug: () => {} }); db.logTable('nope'); }, 'JS-004001'],
+	['debugTable of a missing table', (db) => { db.set({ debug: () => {} }); db.debugTable(['nope']); }, 'JS-004001'],
 	['update of a missing column (module)', (db) => db.wasmCall('run', ['update', 'book', [['IDbook', 1], ['nope', 1]]]), 'JS-004030'],
 	['empty FROM', { command: 'select', select: 'title', from: ' ' }, 'JS-004050'],
 	['table twice in FROM', { command: 'select', select: 'title', from: 'book, book' }, 'JS-004055'],

@@ -114,7 +114,7 @@
 									}
 								}
 							});
-							const rows = $JDB.query({ command: 'select', select: '*', from: 'book', where: 'year >= 2010' });
+							const { rows } = $JDB.query({ command: 'select', select: '*', from: 'book', where: 'year >= 2010' });
 						</script>
 					</textarea>
 
@@ -189,13 +189,14 @@
 						What you see when you run an example
 					</h2>
 					<ul>
-						<li>the number of rows and the time taken by the query;</li>
+						<li>the time of every phase of each call, and the total;</li>
 						<li><b>possible</b>: how many rows (or row combinations, in a join) the query could examine;</li>
 						<li><b>processed</b>: how many the engine actually examined. Indexes keep this number low;</li>
 						<li>the query object, ready to copy, and the result table.</li>
 					</ul>
 					<p>
-						Debug is on in these pages: open the browser console to see the timing of every phase of each query.
+						These pages turn on <code>stats</code> and pass the measures to a <code>debug</code> function, which
+						shows them below the result.
 					</p>
 				</section>
 

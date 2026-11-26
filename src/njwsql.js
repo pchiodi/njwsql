@@ -356,13 +356,13 @@ njwsqlService.prototype.tableSet = function( tableName, column, data ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.reset = function( v ){
+njwsqlService.prototype.reset = function( v={} ){
 	///////////////////////////////
 	this.statsStart('reset');
 	///////////////////////////////
-	v.reset = true;
+	this.set({...v, reset:true});
 	///////////////////////////////
-	this.set( v );
+	this.statsEnd();
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -412,12 +412,6 @@ njwsqlService.prototype.export = function( query={}, stringify=true ){
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Runs the query: validates the parameters and calls the command function (commandSelect, ...).
- *
- * @param {Object} query
- * @return {Array|Object|Boolean} rows (select) / row or false (selectrow) / IDs (update) / {table: [IDs]} (delete)
-*/
 njwsqlService.prototype.query = function( query ){
 	///////////////////////////////
 	this.statsStart( query.command, query );
@@ -500,7 +494,7 @@ njwsqlService.prototype.commandSelectRow = function( query, limit='1' ){
 	///////////////////////////////
 	const result = this.commandSelect( {...query, 'limit': limit} );
 	///////////////////////////////
-	return {'command':'selectRow', 'row':(result.rows.length>0 ? result.rows[0] : false)};
+	return {'command':'selectrow', 'row':(result.rows.length>0 ? result.rows[0] : false)};
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -568,9 +562,6 @@ njwsqlService.prototype.commandDelete = function( query ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Converts the module answer (columns + rows as arrays) into objects and applies the formats.
- */
 njwsqlService.prototype.rowsBuild = function( result, query ){
 	///////////////////////////////
 	const cols = result.cols;
@@ -632,9 +623,6 @@ njwsqlService.prototype.rowsBuild = function( result, query ){
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Checks and normalizes the values of update / insert
- */
 njwsqlService.prototype.checkColValue = function( tableName, key, col, value ){
 	///////////////////////////////
 	if( value==='' ){
@@ -705,10 +693,6 @@ njwsqlService.prototype.formatColDateTime = function( value ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Date -> parses "Y-m-d[ H:i[:s]]", a Date object or the configured input format
- * (format.date.from, e.g. "d/m/Y"). Returns {Y,m,d,H,i,s} or false.
- */
 njwsqlService.prototype.dateParse = function( value, type ){
 	///////////////////////////////
 	let p = false;
@@ -846,10 +830,6 @@ njwsqlService.prototype.storageRemove = function(){
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Throws the exception "CODE njwsqlService.function: message" with the text of _cfg.lang.error
- * (the placeholders #0#, #1#, ... are replaced with the elements of replace)
- */
 njwsqlService.prototype.throwError = function( func, errorCode, replace=false ){
 	///////////////////////////////
 	let error = this._cfg.lang.error[errorCode];
@@ -940,24 +920,22 @@ njwsqlService.prototype.debugLogTable = function( type, debugTable ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.debugTable = function(){
-	///////////////////////////////
-	if( this.debug===false ) return;
+njwsqlService.prototype.debugTable = function( tables=[], log=true ){
 	///////////////////////////////
 	let tableList = [];
 	///////////////////////////////
-	if( arguments.length==0 ){
+	if( tables.length==0 ){
 		/////////////////////////////// All tables
 		tableList = Object.keys(this.DB);
 	} else {
-		/////////////////////////////// Only the tables passed as arguments
-		for( let i=0, ti=arguments.length; i<ti; i++ ){
-			const tableName = arguments[i];
+		/////////////////////////////// Only the tables passed
+		for( let i=0, ti=tables.length; i<ti; i++ ){
+			const tableName = tables[i];
 			if( this.DB[tableName] ){
 				tableList.push( tableName );
 			} else {
 				/////////////////////////////// Table name "#0#" is not valid!
-				this.throwError( 'logTable', 'JS-004001', [tableName] );
+				this.throwError( 'debugTable', 'JS-004001', [tableName] );
 			}
 		}
 	}
@@ -995,7 +973,9 @@ njwsqlService.prototype.debugTable = function(){
 						});
 
 		///////////////////////////////
-		this.debugLogTable( 'table', debugTable );
+		if( log===true ){
+			this.debugLogTable( 'table', debugTable );
+		}
 		///////////////////////////////
 		debugTableList.push( debugTable );
 		///////////////////////////////
@@ -1004,6 +984,16 @@ njwsqlService.prototype.debugTable = function(){
 	return debugTableList;
 	///////////////////////////////
 };
+/////////////////////////////////////////////////////////////////////////////////////////////
+njwsqlService.prototype.debugStats = function( log=true ){
+	///////////////////////////////
+	if( log===true ){
+		this.debugLog( 'stats', this.stats );
+	}
+	///////////////////////////////
+	return this.stats;
+	///////////////////////////////
+};	
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 
@@ -1038,6 +1028,7 @@ njwsqlService.prototype.statsStart = function( func, info=false ){
 						'func': func,
 						'info': info,
 						'run': true,
+						'depth': 0,
 						'start': now,
 						'inner': now,
 						'end': false,
@@ -1050,6 +1041,7 @@ njwsqlService.prototype.statsStart = function( func, info=false ){
 	} else {
 		///////////////////////////////
 		this.stats.func += ' -> ' + func;
+		this.stats.depth++;
 
 	}
 	///////////////////////////////
@@ -1090,6 +1082,7 @@ njwsqlService.prototype.statsError = function( error ){
 	if( !this.stats ) return;
 	if( this.stats.run!==true ) return;
 	///////////////////////////////
+	this.stats.depth = 0;
 	this.stats.error = error;
 	this.statsAdd('Error ' + error.code + '; function ' + error.func + '; ' + error.message );
 	this.statsEnd();
@@ -1100,6 +1093,10 @@ njwsqlService.prototype.statsEnd = function(){
 	///////////////////////////////
 	if( !this.stats ) return;
 	if( this.stats.run!==true ) return;
+	if( this.stats.depth>0 ){
+		this.stats.depth--;
+		return;
+	}
 	///////////////////////////////
 	const now = performance.now();
 	///////////////////////////////
@@ -1109,190 +1106,5 @@ njwsqlService.prototype.statsEnd = function(){
 	///////////////////////////////
 	this.debugLog( 'stats', this.stats );
 	///////////////////////////////
-};	
-/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-/////////////////////////////////////////////////////////////////////////////////////////////
-/**
- * Log -> tables that can be requested from outside (only with debug on): results of the last
- * select, rows changed by the last update/delete, table structure, clear the log
-
-njwsqlService.prototype.logQuerySelect = function( queryKey=false ){
-	///////////////////////////////
-	if( !this.debug ) return;
-	///////////////////////////////
-	const objQuery = this.queryGet( queryKey );
-	if( !objQuery || !objQuery._select ) return;
-	///////////////////////////////
-	const lang = this._cfg.lang.label;
-	const cols = objQuery._select.cols;
-	let rows = objQuery._rows || [];
-	if( !Array.isArray(rows) ){
-		rows = rows ? [rows] : [];
-	}
-	///////////////////////////////
-	const debugTable = {
-						'title': String(lang.selectTitle),
-						'data': [],
-	};
-	///////////////////////////////
-	for( let r=0, tr=rows.length; r<tr; r++ ){
-		///////////////////////////////
-		const row = rows[r];
-		const dataRow = {};
-		for( let c=0, tc=cols.length; c<tc; c++ ){
-			const col = cols[c];
-			dataRow[col] = row[col];
-		}
-		debugTable.data.push( dataRow );
-		///////////////////////////////
-	}
-
-	/////////////////////////////// Footer
-	const footRow = {};
-	for( let c=0, tc=cols.length; c<tc; c++ ){
-		///////////////////////////////
-		const col = cols[c];
-		let value = '';
-		if( c==tc-2 ){
-			value = lang.rows;
-		} else if( c==tc-1 ){
-			value = rows.length;
-		}
-		///////////////////////////////
-		footRow[col] = value;
-		///////////////////////////////
-	}
-	///////////////////////////////
-	debugTable.data.push( footRow );
-
-	///////////////////////////////
-	this.debugLogTable( 'select', debugTable );
-	///////////////////////////////
-	return debugTable;
-	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.logUpdate = function(){
-	///////////////////////////////
-	if( this.debug===false ) return;
-	///////////////////////////////
-	const lang = this._cfg.lang.label;
-	const debugTable = {
-						'title': String(lang.updateTitle),
-						'data': [],
-	};
-	const [col1, col2] = lang.updateList;
-	///////////////////////////////
-	let updatedTot = 0;
-	/ *
-	for( let t in this._updated ){
-		///////////////////////////////
-		const updated = this._updated[t].length;
-		///////////////////////////////
-		updatedTot += updated;
-		///////////////////////////////
-		debugTable.data.push({
-								[col1]: t,
-								[col2]: updated,
-						});
-	}
-						* /
-	/////////////////////////////// Footer
-	debugTable.data.push({
-							[col1]: lang.tot,
-							[col2]: updatedTot
-					});
-
-	///////////////////////////////
-	this.debugLogTable( 'update', debugTable );
-	///////////////////////////////
-	return debugTable;
-	///////////////////////////////
-};
-
-/////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.logTable = function(){
-	///////////////////////////////
-	if( this.debug===false ) return;
-	///////////////////////////////
-	let tableList = [];
-	///////////////////////////////
-	if( arguments.length==0 ){
-		/////////////////////////////// All tables
-		tableList = Object.keys(this.DB);
-	} else {
-		/////////////////////////////// Only the tables passed as arguments
-		for( let i=0, ti=arguments.length; i<ti; i++ ){
-			const tableName = arguments[i];
-			if( this.DB[tableName] ){
-				tableList.push( tableName );
-			} else {
-				/////////////////////////////// Table name "#0#" is not valid!
-				this.throwError( 'logTable', 'JS-004001', [tableName] );
-			}
-		}
-	}
-	///////////////////////////////
-	const lang = this._cfg.lang.label;
-	const debugTableList = [];
-	///////////////////////////////
-	for( let i=0, ti=tableList.length; i<ti; i++ ){
-		///////////////////////////////
-		const tableName = tableList[i];
-		const table = this.DB[tableName];
-		const debugTable = {
-							'title': lang.table + ': ' + tableName,
-							'data': [],
-		};
-		const [col1, col2] = lang.tableList;
-		///////////////////////////////
-		for( let key in table.cfg.column ){
-			///////////////////////////////
-			const col = table.cfg.column[key];
-			let type = col.type;
-			if( col.type==='primary' ){
-				type += ' (' + table.cfg.primaryMax + ')';
-			}
-			///////////////////////////////
-			debugTable.data.push({
-									[col1]: key,
-									[col2]: type,
-							});
-		}
-		/////////////////////////////// Footer
-		debugTable.data.push({
-							[col1]: lang.rows,
-							[col2]: table.rows,
-						});
-
-		///////////////////////////////
-		this.debugLogTable( 'table', debugTable );
-		///////////////////////////////
-		debugTableList.push( debugTable );
-		///////////////////////////////
-	}
-	///////////////////////////////
-	return debugTableList;
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.logClear = function(){
-	///////////////////////////////
-	if( this.debug===false ) return;
-	///////////////////////////////
-	if( typeof this.debug === 'function' ){
-		///////////////////////////////
-		this.debug({
-					'type': 'clear'
-		});
-
-	} else if( this.debug===true ){
-		///////////////////////////////
-		console.clear();
-	}
-	///////////////////////////////
-};
-/////////////////////////////////////////////////////////////////////////////////////////////
-*/

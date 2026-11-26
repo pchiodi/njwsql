@@ -28,6 +28,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Breaking:** `query()` returns an object with the command and its result: `{ command: 'select', rows }`,
+  `{ command: 'selectrow', row }`, `{ command: 'update', updated }`, `{ command: 'delete', deleted }`.
+  Before it returned only the rows, the row, the IDs or the deleted IDs. Read them with, for example,
+  `const { rows } = $JDB.query(...)`.
+- Debug and statistics are one system. `stats: true` measures every public call (`set()`, `reset()`,
+  `query()`, `export()`): one object with the time of each phase, the row statistics of a select and the
+  error, if any. `debugStats()` returns the last measure. `debug` only decides where the measures are logged
+  (console or a function), and with debug off they can still be read with `debugStats()`. Before, timings and
+  statistics were two separate logs, and `export()` added its phases to the previous measure.
+  `debugPerformanceGet()` has been removed.
+- `logTable(...names)` is now `debugTable(tables = [], log = true)`, with the names in an array.
+  `debugStats(log = true)` returns the last measure, and logs it only with `log` true. `logQuerySelect()`, `logUpdate()`, `logClear()` and `queryGet()` have
+  been removed: the rows are in the result of `query()`, the phases and the counts in `debugStats()`.
+- `reset(config)`: like `set({...config, reset: true})`, without changing the object it receives.
 - `delete` returns the IDs of the deleted rows as an array for each table (`{ table: [ids] }`), like
   `update`, instead of a `Set`.
 - The demo moved from `index.html` and `demo/` to `examples/` (`examples/index.html`, `examples/js/data.js`, `examples/css/theme.css`).

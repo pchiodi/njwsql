@@ -189,8 +189,8 @@
 							storage: false,           // true: changes are saved in localStorage and reloaded by set()
 							reset: false,             // true: drops all the tables (and the saved copy) before loading
 							formatDate: { from: { date: 'd/m/Y', dateTime: 'd/m/Y H:i' } },
-							debug: false,             // true: logs in the console. A function: receives the logs
-							stats: false,             // true: row statistics of every select (requires debug)
+							debug: false,             // true: logs the measures in the console. A function: receives them
+							stats: false,             // true: measures every call (phase times, row statistics)
 							db: { /* tables */ }
 						});
 					</textarea>
@@ -202,10 +202,10 @@
 					</h2>
 					<p>
 						A query is a plain object. <code>command</code> says what to do, the other keys are the clauses of the
-						SQL statement.
+						SQL statement. <code>query()</code> returns an object with the <code>command</code> and its result.
 					</p>
 					<textarea class="code">
-						const rows = $JDB.query({
+						const result = $JDB.query({
 							command: 'select',
 							select:  'book.title, author.surname',
 							from:    'book, author',
@@ -213,7 +213,7 @@
 							order:   'book.title ASC',
 							limit:   10
 						});
-						// [ { 'book.title': 'The Lighthouse of Skärnö', 'author.surname': 'Hallgren' } ]
+						// { command: 'select', rows: [ { 'book.title': 'The Lighthouse of Skärnö', 'author.surname': 'Hallgren' } ] }
 					</textarea>
 					<p></p>
 					<table class="table">
@@ -223,19 +223,19 @@
 						</tr>
 						<tr>
 							<td><code>select</code></td>
-							<td>an array of row objects</td>
+							<td><code>{ command: 'select', rows }</code>: <code>rows</code> is an array of row objects</td>
 						</tr>
 						<tr>
 							<td><code>selectrow</code></td>
-							<td>the first row, or <code>false</code></td>
+							<td><code>{ command: 'selectrow', row }</code>: the first row, or <code>false</code></td>
 						</tr>
 						<tr>
 							<td><code>update</code></td>
-							<td><code>[id]</code> of the updated row. With a primary key of <code>0</code> it inserts a new row and returns <code>[newId]</code></td>
+							<td><code>{ command: 'update', updated: [id] }</code>: the ID of the updated row. With a primary key of <code>0</code> it inserts a new row and <code>updated</code> is <code>[newId]</code></td>
 						</tr>
 						<tr>
 							<td><code>delete</code></td>
-							<td><code>{ table: [ids] }</code></td>
+							<td><code>{ command: 'delete', deleted: { table: [ids] } }</code></td>
 						</tr>
 					</table>
 				</section>

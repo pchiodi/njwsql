@@ -123,12 +123,15 @@ p code{		background-color:#dbdbdb; padding:0 4px; border-radius:4px;	}
 
 	/* */
 	.content-menu,
-	.content-info{	position:fixed; top:var(--nt-header-h); bottom:0; }
+	.content-info{	position:fixed; top:var(--nt-header-h); bottom:0; display:flex; flex-direction:column;  }
+
+	.content-menu .menu,
+	.content-info .menu{	flex:0 1 100%;	}
 
 	.content-menu{	width:var(--nt-container-mw);	left:0;		border-right:3px solid #666; }
 	.content-body{	padding:calc(var(--nt-header-h) + var(--nt-ph)) calc(var(--nt-container-iw) + var(--nt-pw)) calc(var(--nt-ph) * 2) calc(var(--nt-container-mw) + var(--nt-pw));	}
-	.content-info{	width:var(--nt-container-iw);	right:0;	border-left:3px solid #666; }
-
+	.content-info{	width:var(--nt-container-iw);	right:0;	border-left:3px solid #666;  }
+	
 	/* */
 	.mobile-burger,
 	.btn-close,

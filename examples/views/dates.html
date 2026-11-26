@@ -130,13 +130,13 @@
 						$JDB.query({ command: 'select', select: 'name, birthDate, registered', from: 'member', limit: 1 });
 
 						// formatDate: { from: { date: 'd/m/Y', dateTime: 'd/m/Y H:i' } }          (these pages)
-						// [ { name: 'Giulia', birthDate: '12/04/1988', registered: '15/01/2023 10:24' } ]
+						// rows: [ { name: 'Giulia', birthDate: '12/04/1988', registered: '15/01/2023 10:24' } ]
 
 						// formatDate: { from: { date: 'Y-m-d', dateTime: 'Y-m-d H:i:s' } }        (as stored)
-						// [ { name: 'Giulia', birthDate: '1988-04-12', registered: '2023-01-15 10:24:00' } ]
+						// rows: [ { name: 'Giulia', birthDate: '1988-04-12', registered: '2023-01-15 10:24:00' } ]
 
 						// formatDate: { from: { date: 'j/n/y', dateTime: 'd.m.Y \\a\\t G:i' } }
-						// [ { name: 'Giulia', birthDate: '12/4/88', registered: '15.01.2023 at 10:24' } ]
+						// rows: [ { name: 'Giulia', birthDate: '12/4/88', registered: '15.01.2023 at 10:24' } ]
 					</textarea>
 					<p>
 						The format belongs to the instance: it applies to every query from the <code>set()</code> call that

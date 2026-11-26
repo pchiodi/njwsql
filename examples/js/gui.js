@@ -197,7 +197,7 @@ examplesGui.prototype.evQuery = function( ind ){
 	///////////////////////////////
 	this.statsStart();
 	///////////////////////////////
-	let result = [];
+	let result = false;
 	let exampleJs = '';
 	let exampleType = 'Query';
 	///////////////////////////////
@@ -219,34 +219,45 @@ examplesGui.prototype.evQuery = function( ind ){
 		///////////////////////////////
 	} catch( e ){
 		///////////////////////////////
-
+		result = {'command': 'error', 'message': e.message};
 	}
-
-	//console.error( result )
-
 	///////////////////////////////
 	let table = false;
 	let infoHtml = '';
 	let resultHtml = '';
 	///////////////////////////////
 	if( result['command']=='select' ){
+		///////////////////////////////
 		table = result.rows;
 		infoHtml = 'Command SELECT';
 
-	} else if( result['command']=='selectRow' ){
-		table = [result.row];
+	} else if( result['command']=='selectrow' ){
+		///////////////////////////////
+		if( result.row===false ){
+			table = [];
+		} else {
+			table = [result.row];
+		}
 		infoHtml = 'Command SELECT ROW';
 
 	} else if( result['command']=='update' ){
+		///////////////////////////////
 		table = result.updated.map( id => { return {'ID': id}; } );
 		infoHtml = 'Command UPDATE';
 
 	} else if( result['command']=='delete' ){
+		///////////////////////////////
 		table = [];
-		for( t in result.deleted ){
+		for( let t in result.deleted ){
 			table = [...result.deleted[t].map( id => { return {'ID': id, 'table': t}; } ), ...table];
 		}
 		infoHtml = 'Command DELETE';
+
+	} else if( result['command']=='error' ){
+		///////////////////////////////
+		infoHtml = 'Error';
+		resultHtml = '<div class="h4">Error</div>' +
+					'<div class="query-error">' + result.message + '</div>';
 
 	} else {
 		///////////////////////////////
@@ -258,8 +269,6 @@ examplesGui.prototype.evQuery = function( ind ){
 					'</pre>';
 
 	}
-
-	
 	///////////////////////////////
 	if( table ){
 		if( table.length==0 ){
@@ -285,7 +294,6 @@ examplesGui.prototype.evQuery = function( ind ){
 			///////////////////////////////
 		}
 	}
-
 
 	///////////////////////////////
 	infoHtml = '<h3 class="h3">' + exampleType + ' example: ' + String(example.label) + '</h3>' + 
@@ -349,9 +357,27 @@ examplesGui.prototype.statsStart = function(){
 /////////////////////////////////////////////////////////////////////////////////////////////
 examplesGui.prototype.evStats = function( v ){
 	///////////////////////////////
+	if( v.type=='table' ){
+		///////////////////////////////
+		console.log( v.title );
+		console.table( v.data );
+		return;
+	}
+	///////////////////////////////
 	if( this._dom.stats===false || v.type!='stats' || v.func=='set' ) return;
 	///////////////////////////////
-	let html = '<p>Command ' + v.func + '</p>' + 
+	let title = 'Command ' + v.func;
+	if( v.result ){
+		///////////////////////////////
+		title += ' (' + 
+				 	'possible ' + this.formatN(v.result.possible) + ', ' +
+				 	'processed ' + this.formatN(v.result.processed) + ', ' +
+					'finded ' + this.formatN(v.result.finded) + ', ' +
+				 	'returned ' + this.formatN(v.result.returned) + 
+				')';
+	}
+	///////////////////////////////
+	let html = '<p>' + title + '</p>' + 
 				'<table class="table">' + 
 					'<thead>' +
 						'<tr><th>Time</th><th>Process</th></tr>' +
@@ -564,11 +590,11 @@ examplesGui.prototype.formatJs = function( v, indent='' ){
 	if( v && typeof v==='object' ){
 		const keys = Object.keys(v);
 		if( keys.length==0 ) return '{}';
-		const width = Math.max( ...keys.map( (k) => k.length ) );
 		return '{\n' +
 				keys.map( (k) => {
+					/////////////////////////////// Keys without quotes when they are valid names
 					const key = /^[A-Za-z_$][\w$]*$/.test(k) ? k : "'" + k + "'";
-					return next + (key + ':').padEnd(width + 2) + this.formatJs(v[k], next);
+					return next + key + ': ' + this.formatJs(v[k], next);
 				}).join(',\n') +
 				'\n' + indent + '}';
 	}

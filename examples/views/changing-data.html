@@ -79,10 +79,10 @@
 					</p>
 					<textarea class="code">
 						// Update: only the price of book #3 changes
-						$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });       // [3]
+						$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });       // updated: [3]
 
 						// Insert: primary key 0
-						$JDB.query({ command: 'update', from: 'book', data: { IDbook: 0, title: 'New', year: 2026 } }); // [1001]
+						$JDB.query({ command: 'update', from: 'book', data: { IDbook: 0, title: 'New', year: 2026 } }); // updated: [1001]
 					</textarea>
 					<p>
 						The values are checked against the type of the column: a text in an <code>int</code> column is an
@@ -103,7 +103,7 @@
 					</p>
 					<textarea class="code">
 						$JDB.query({ command: 'delete', from: 'loan', where: 'returned=""', order: 'dateTo ASC', limit: 5 });
-						// { loan: [2483, 77, 1849, 2395, 1966] }
+						// deleted: { loan: [2483, 77, 1849, 2395, 1966] }
 					</textarea>
 				</section>
 

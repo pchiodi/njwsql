@@ -67,23 +67,28 @@
 
 				<h1 class="h1"></h1>
 				<h5 class="h5">
-					See how long each query takes, phase by phase, and how many rows it examines.
+					See how long each call takes, phase by phase, and how many rows a query examines.
 				</h5>
 
 				<section>
 					<p>
-						Debug is off by default. With <code>debug: true</code> every call logs in the browser console the time
-						of each phase and, with <code>stats: true</code> as well, the row statistics of every select. These
-						pages have both on: open the console to see the logs of every example.
+						Two options, both off by default. <code>stats: true</code> measures every public call
+						(<code>set()</code>, <code>reset()</code>, <code>query()</code>, <code>export()</code>): the time of each
+						phase and, for a select, the row statistics. <code>debug</code> only decides where the measures go:
+						<code>true</code> prints them in the console, a function receives them. With debug off nothing is
+						logged, but <code>debugStats()</code> still returns the last measure.
 					</p>
 					<textarea class="code">
-						$JDB.set({ debug: true, stats: true });              // logs in the console
-						$JDB.set({ debug: (log) => myLogger(log) });         // logs passed to your function
-						$JDB.set({ debug: false });                          // off (default)
+						$JDB.set({ stats: true, debug: true });                    // measures, logged in the console
+						$JDB.set({ stats: true, debug: (log) => myLogger(log) });  // measures passed to your function
+						$JDB.set({ stats: true, debug: false });                   // measures, read them with debugStats()
+						$JDB.set({ stats: false });                                // off (default)
 					</textarea>
 					<p>
-						<code>set()</code> without the <code>debug</code> key keeps the current setting, so you can turn debug on
-						and off at any time without loading the tables again.
+						<code>set()</code> without the <code>stats</code> or <code>debug</code> key keeps the current setting, so
+						you can turn them on and off at any time without loading the tables again. These pages turn
+						<code>stats</code> on and pass the measures to a function, which shows them below the result of every
+						example.
 					</p>
 				</section>
 
@@ -97,36 +102,60 @@
 							<th>Returns</th>
 						</tr>
 						<tr>
-							<td><code>debugPerformanceGet()</code></td>
-							<td>the timing of the last call: <code>function</code>, <code>time</code> (ms) and <code>step</code>, the list of the phases with their time</td>
+							<td><code>debugStats( log=true )</code></td>
+							<td>the measure of the last call, <code>false</code> with stats off. With debug on and <code>log</code> true it also logs it again: <code>debugStats(false)</code> only reads it</td>
 						</tr>
 						<tr>
-							<td><code>statsGet()</code></td>
-							<td>the statistics of the last select: <code>possible</code>, <code>processed</code>, <code>finded</code> and <code>returned</code> rows</td>
-						</tr>
-						<tr>
-							<td><code>logTable(...names)</code></td>
-							<td>the columns and the number of rows of the tables (all of them without arguments)</td>
-						</tr>
-						<tr>
-							<td><code>logQuerySelect()</code></td>
-							<td>the rows of the last select, as a log table</td>
+							<td><code>debugTable( tables=[], log=true )</code></td>
+							<td>the structure of the tables listed in the array <code>tables</code> (all of them when it is empty): a list of <code>{title, data}</code> with the columns, their types, the last value of the primary key and the number of rows. With debug on and <code>log</code> true it also logs each table</td>
 						</tr>
 					</table>
 					<p>
-						A function given as <code>debug</code> receives objects with a <code>type</code>:
-						<code>performance</code>, <code>stats</code>, <code>select</code>, <code>update</code>,
-						<code>table</code> or <code>clear</code>. The log tables have a <code>title</code> and the rows in
-						<code>data</code>.
+						The measure of a call:
+					</p>
+					<table class="table">
+						<tr>
+							<th>Key</th>
+							<th>Content</th>
+						</tr>
+						<tr>
+							<td><code>func</code></td>
+							<td>the call: <code>set</code>, <code>select</code>, <code>update</code>, ... A call made inside another is appended: <code>reset -> set</code>, or <code>update -> export</code> when storage saves the data</td>
+						</tr>
+						<tr>
+							<td><code>info</code></td>
+							<td>the query object of <code>query()</code> and <code>export()</code>, otherwise <code>false</code></td>
+						</tr>
+						<tr>
+							<td><code>start</code>, <code>end</code>, <code>time</code></td>
+							<td>start and end (<code>performance.now()</code>), total time in ms</td>
+						</tr>
+						<tr>
+							<td><code>data</code></td>
+							<td>the phases, in order: <code>[{func, time, info}]</code>, time in ms</td>
+						</tr>
+						<tr>
+							<td><code>result</code></td>
+							<td>select only: <code>possible</code>, <code>processed</code>, <code>finded</code> and <code>returned</code> rows, otherwise <code>false</code></td>
+						</tr>
+						<tr>
+							<td><code>error</code></td>
+							<td><code>{code, func, message}</code> when the call throws, otherwise <code>false</code></td>
+						</tr>
+					</table>
+					<p>
+						A function given as <code>debug</code> receives the same object with <code>type: 'stats'</code> at the
+						end of every call, and <code>{type: 'table', title, data}</code> for each table of
+						<code>debugTable()</code>.
 					</p>
 				</section>
 
 				<section>
 					<h2 class="h4">
-						Debug cost and indexes
+						Cost and indexes
 					</h2>
 					<p>
-						With debug off, the engine does not measure the phases or count the rows, so the queries are a little
+						With stats off, the engine does not measure the phases or count the rows, so the queries are a little
 						faster. Turn it on while you develop, and off in production.
 					</p>
 					<p>
@@ -158,22 +187,30 @@
 			/////////////////////////////////////////////////////////////////////////////////////////////
 			const examples = [
 								{
-									'label': 'The phases of a query',
-									'note': 'debugPerformanceGet()',
+									'label': 'The measure of a query',
+									'note': 'debugStats(false)',
 									'type': 'func',
 									'func': function( $JDB ){
 										$JDB.query({ command: 'select', select: 'book.title, author.surname', from: 'book, author', where: 'book.autID=author.IDaut AND book.year>=2020', order: 'book.title ASC' });
-										const perf = $JDB.debugPerformanceGet();
-										return perf.step.map( (s) => ({ phase: s.func, ms: s.time.toFixed(3) }) );
+										return $JDB.debugStats( false );
 									}
 								},
 								{
-									'label': 'The statistics of a 3-table join',
-									'note': 'statsGet()',
+									'label': 'The phases, one by one',
+									'note': 'debugStats(false).data',
+									'type': 'func',
+									'func': function( $JDB ){
+										$JDB.query({ command: 'select', select: 'year, COUNT(IDbook) AS books', from: 'book', where: 'year>=2020', groupBy: 'year', order: 'year DESC' });
+										return $JDB.debugStats( false ).data.map( (s) => ({ phase: s.func, ms: s.time.toFixed(3) }) );
+									}
+								},
+								{
+									'label': 'The rows of a 3-table join',
+									'note': 'debugStats(false).result',
 									'type': 'func',
 									'func': function( $JDB ){
 										$JDB.query({ command: 'select', select: 'book.title, member.surname', from: 'loan, book, member', where: 'loan.bookID=book.IDbook AND loan.memID=member.IDmem AND loan.returned=""' });
-										return $JDB.statsGet();
+										return $JDB.debugStats( false ).result;
 									}
 								},
 								{
@@ -181,58 +218,69 @@
 									'note': 'processed rows, = against >',
 									'type': 'func',
 									'func': function( $JDB ){
-										const stats = ( run, where ) => {
+										// Run it right after loading the page: other examples may have built the index already
+										const rows = ( run, where ) => {
 											$JDB.query({ command: 'select', select: 'IDbook', from: 'book', where: where });
-											const s = $JDB.statsGet();
-											return { run: run, where: where, processed: s.processed, returned: s.returned };
+											const result = $JDB.debugStats( false ).result;
+											return { run: run, where: where, processed: result.processed, returned: result.returned };
 										};
 										const list = [
-											stats( 'first time', 'autID=7' ),          // reads all the rows, then builds the index
-											stats( 'second time', 'autID=7' ),         // only the matching rows
-											stats( 'another value', 'autID=2' ),       // same column: the index is already there
-											stats( 'a range', 'autID>7' ),             // ">" always reads all the rows
+											rows( 'first time', 'autID=7' ),          // reads all the rows, then builds the index
+											rows( 'second time', 'autID=7' ),         // only the matching rows
+											rows( 'another value', 'autID=2' ),       // same column: the index is already there
+											rows( 'a range', 'autID>7' ),             // ">" always reads all the rows
 										];
 										// An update drops the indexes of the table
 										$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });
-										list.push( stats( 'after an update', 'autID=7' ) );
+										list.push( rows( 'after an update', 'autID=7' ) );
 										return list;
 									}
 								},
 								{
+									'label': 'An error in the measure',
+									'note': 'debugStats(false).error',
+									'type': 'func',
+									'func': function( $JDB ){
+										try {
+											$JDB.query({ command: 'select', select: 'title, pages', from: 'book', where: 'year>2020', order: 'pagez DESC' });
+										} catch( e ){
+											// the query throws, and the measure is closed with the error
+										}
+										const stats = $JDB.debugStats( false );
+										return { func: stats.func, error: stats.error, phases: stats.data.map( (s) => s.func ) };
+									}
+								},
+								{
 									'label': 'Logs passed to a function',
-									'note': 'debug: function',
+									'note': 'debug: function, one log per call',
 									'type': 'func',
 									'func': function( $JDB ){
 										const logs = [];
-										const debugCurrent = $JDB.debug;
-										$JDB.set({ debug: (log) => logs.push(log) });
-										$JDB.query({ command: 'select', select: 'title', from: 'book', where: 'year=2015' });
-										$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });
-										$JDB.logUpdate();
-										$JDB.set({ debug: debugCurrent });
-										return logs.map( (log) => ({ type: log.type, title: log.title || log.function, time: log.time ? log.time.toFixed(3) + ' ms' : '' }) );
+										const db = new njwsqlService();
+										db.set({
+											stats: true,
+											debug: (log) => logs.push( log ),
+											db: { genre: { column: { IDgen: {type: 'primary'}, name: {type: 'string'} }, data: [ {IDgen: 1, name: 'Fantasy'} ] } }
+										});
+										db.query({ command: 'select', select: 'name', from: 'genre' });
+										db.query({ command: 'update', from: 'genre', data: { IDgen: 0, name: 'Horror' } });
+										db.export({ from: 'genre' });
+										db.debugTable();
+										db.reset({ db: {} });
+										return logs.map( (log) => ({ type: log.type, func: log.func || log.title, ms: log.type=='stats' ? log.time.toFixed(3) : '', phases: log.type=='stats' ? log.data.length : '' }) );
 									}
 								},
 								{
 									'label': 'The structure of a table',
-									'note': 'logTable()',
+									'note': 'debugTable([names], false)',
 									'type': 'func',
 									'func': function( $JDB ){
-										return $JDB.logTable('book')[0].data;
-									}
-								},
-								{
-									'label': 'The last select as a log table',
-									'note': 'logQuerySelect()',
-									'type': 'func',
-									'func': function( $JDB ){
-										$JDB.query({ command: 'select', select: 'name, surname, country', from: 'author', where: 'country="Italy"' });
-										return $JDB.logQuerySelect().data;
+										return $JDB.debugTable( ['book'], false )[0].data;
 									}
 								},
 								{
 									'label': 'Speed test on 100,000 rows',
-									'note': 'a new database, debug off',
+									'note': 'a new database, stats off and on',
 									'type': 'func',
 									'func': function( $JDB ){
 										const rows = [];
@@ -240,18 +288,25 @@
 											rows.push({ ID: i, year: 1950 + (i * 7) % 77, pages: 50 + (i * 31) % 900, price: 5 + (i * 13) % 300 / 10 });
 										}
 										const db = new njwsqlService();
-										const time = ( label, f ) => {
+										const time = ( f ) => {
 											const start = performance.now();
-											const result = f();
-											return { step: label, ms: (performance.now() - start).toFixed(2), rows: Array.isArray(result) ? result.length : '' };
+											f();
+											return (performance.now() - start).toFixed(2);
 										};
-										return [
-											time( 'set() with 100,000 rows', () => db.set({ db: { book: { column: { ID: {type: 'primary'}, year: {type: 'int'}, pages: {type: 'int'}, price: {type: 'number'} }, data: rows } } }) ),
-											time( 'WHERE year=2015 (index)', () => db.query({ command: 'select', select: 'ID', from: 'book', where: 'year=2015' }) ),
-											time( 'WHERE year>2000 AND price<20', () => db.query({ command: 'select', select: 'ID', from: 'book', where: 'year>2000 AND price<20' }) ),
-											time( 'ORDER BY price DESC LIMIT 10', () => db.query({ command: 'select', select: 'ID, price', from: 'book', order: 'price DESC, ID ASC', limit: 10 }) ),
-											time( 'GROUP BY year, COUNT', () => db.query({ command: 'select', select: 'year, COUNT(ID) AS books', from: 'book', groupBy: 'year' }) ),
+										const tests = [
+											[ 'WHERE year=2015 (index)', { command: 'select', select: 'ID', from: 'book', where: 'year=2015' } ],
+											[ 'WHERE year>2000 AND price<20', { command: 'select', select: 'ID', from: 'book', where: 'year>2000 AND price<20' } ],
+											[ 'ORDER BY price DESC LIMIT 10', { command: 'select', select: 'ID, price', from: 'book', order: 'price DESC, ID ASC', limit: 10 } ],
+											[ 'GROUP BY year, COUNT', { command: 'select', select: 'year, COUNT(ID) AS books', from: 'book', groupBy: 'year' } ],
 										];
+										const list = [{ step: 'set() with 100,000 rows', 'ms stats off': time( () => db.set({ db: { book: { column: { ID: {type: 'primary'}, year: {type: 'int'}, pages: {type: 'int'}, price: {type: 'number'} }, data: rows } } }) ), 'ms stats on': '' }];
+										for( const [step, query] of tests ){
+											db.set({ stats: false });
+											const off = time( () => db.query( query ) );
+											db.set({ stats: true });
+											list.push({ step: step, 'ms stats off': off, 'ms stats on': time( () => db.query( query ) ) });
+										}
+										return list;
 									}
 								},
 				];

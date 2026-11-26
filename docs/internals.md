@@ -8,7 +8,7 @@ pure-JavaScript implementation (the reference, not included in this repository),
 ```
 src/njwsql.js         JavaScript wrapper (the public API)
   ├─ validates the query object, checks and normalizes values on insert/update, formats dates
-  ├─ storage (localStorage), error messages, debug logs and statistics
+  ├─ storage (localStorage), error messages, statistics and debug logs
   └─ talks to the module with JSON documents (UTF-8) through shared memory buffers
 src/assembly/       engine, compiled to dist/njwsql.wasm
   value.ts      values and comparisons with JavaScript semantics (==, <, >)
@@ -113,7 +113,6 @@ single-quoted strings, case-insensitive keywords.
 - Storage format: `{db: {table: {column, data}}}` under the key `njwsqlService-<name>`. As in the reference,
   it is written only after insert, update and delete.
 - `delete` returns `{table: [ids]}` with an array of IDs, instead of the `Set` of the reference.
-- `queryGet()` keeps only the last query (`{_query, _rows}`).
 - No dependencies, and no automatic instance: create it with `new njwsqlService()`. Error messages are in
   `_cfg.lang.error`.
 - Debug logs are plain objects, printed in the console or passed to a function (see below), instead of
@@ -121,21 +120,27 @@ single-quoted strings, case-insensitive keywords.
 
 ## Debug
 
-`set({debug: true})` prints the logs in the console, `set({debug: fn})` passes them to `fn`. With debug on,
-the wrapper enables the phase markers in the module (`setDebug`):
+`set({stats: true})` turns the measures on and enables the phase markers in the module (`setDebug`). Each
+public call (`set`, `reset`, `query`, `export`) is one measure, kept in `this.stats` and returned by
+`debugStats()`: `statsStart` opens it, `statsAdd` records a phase, `statsResults` stores the row statistics of a
+select, `statsEnd` closes it. A public call made inside another (`reset` → `set`, `update` → `export` for the
+storage) is appended to `func` and increases `depth`, so the measure is closed only by the outer call. An
+error (`throwError` → `statsError`) records `error` and closes the measure at any depth.
+
+`debug` only decides where a closed measure goes: `set({debug: true})` prints it in the console,
+`set({debug: fn})` passes it to `fn` as `{type: 'stats', …}`, with debug off it is not logged.
 
 - Timings: at the end of each phase the module calls the imported `performance(id)`, where `id` is the value
   of a `P_…` constant of `src/assembly/debug.ts`. The wrapper measures the elapsed time and records it with the
   label found in `_cfg.lang.performance['p' + id]` (`query from`, `query where`, `rows request`,
   `result order`, …). The extra phases `wasm input` / `wasm output` are the JSON transfer to and from the
-  module. `npm test` checks that every constant has its label. Without debug no call is made.
-- Statistics (possible, processed, found, returned rows) are counted by the module and logged after every
-  select with `stats: true`. With indexes the "processed" rows are fewer than in the reference.
-- `logQuerySelect`, `logUpdate`, `logTable` and `logClear` log the last select, the rows changed by the last
-  insert, update or delete, the table structure, and a clear request.
+  module. `npm test` checks that every constant has its label. With `stats: false` no call is made.
+- Statistics (possible, processed, found, returned rows) are counted by the module only with `stats: true`
+  and stored in `result` of the select measure. With indexes the "processed" rows are fewer than in the
+  reference.
 
 Compared with the reference: "Returned" is correct for one-row results too (the reference shows 0), "Found"
-includes LEFT JOIN rows without a match, and `logUpdate` shows the changed rows (always empty in the reference).
+includes LEFT JOIN rows without a match.
 
 ## Tests
 

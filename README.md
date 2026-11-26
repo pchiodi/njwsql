@@ -45,7 +45,7 @@ $JDB.query({
 	order:   'books DESC',
 	limit:   10,
 });
-// → [ { 'author.surname': 'Marconetti', books: 2 }, ... ]
+// → { command: 'select', rows: [ { 'author.surname': 'Marconetti', books: 2 }, ... ] }
 ```
 
 ## Why
@@ -63,8 +63,7 @@ for every join and grouping. NJWsql replaces them with one declarative query, an
 ## Demo
 
 `examples/index.html` is an interactive demo on a small library database (1,000 books, 400 members, 3,000 loans,
-all made up): click an example to run it and see the rows, the time and the row statistics. Debug is on, so the
-browser console shows the timing of every query phase.
+all made up): click an example to run it and see the rows, the time of every phase and the row statistics.
 
 Try it online at https://pchiodi.github.io/njwsql/, or run it locally:
 
@@ -80,7 +79,7 @@ npm run serve      # http://127.0.0.1:8000/examples/
 <script>
 	const $JDB = new njwsqlService();
 	$JDB.set({ db: { /* tables */ } });
-	const rows = $JDB.query({ command: 'select', select: '*', from: 'book', where: 'year >= 2010' });
+	const { rows } = $JDB.query({ command: 'select', select: '*', from: 'book', where: 'year >= 2010' });
 </script>
 ```
 
@@ -111,7 +110,7 @@ $JDB.set({
 	reset: false,                     // true: drop all tables (and the saved copy) before loading
 	formatDate: { from: { date: 'd/m/Y', dateTime: 'd/m/Y H:i' } },   // output format of date columns
 	debug: false,                     // true: logs in the console. A function: receives the logs (see Debug)
-	stats: false,                     // true: row statistics of every select (requires debug)
+	stats: false,                     // true: measures every call (phase times, row statistics), see Debug
 	db: {
 		tableName: {
 			column: { colName: { type: 'primary' }, /* ... */ },
@@ -134,16 +133,18 @@ the current data back.
 
 ### Querying: `query(q)`
 
+`query()` returns an object with the `command` and its result:
+
 | `command` | Required | Optional | Returns |
 |---|---|---|---|
-| `select` | `select`, `from` | `where`, `groupBy`, `order`, `limit`, `format` | array of row objects |
-| `selectrow` | `select`, `from` | `where`, `groupBy`, `order`, `format` | the first row, or `false` |
-| `update` | `from`, `data` | | `[id]` of the updated row. With a primary key of `0` (or empty) it inserts a new row and returns `[newId]` |
-| `delete` | `from` | `where`, `order`, `limit` | `{ table: [ids] }` |
+| `select` | `select`, `from` | `where`, `groupBy`, `order`, `limit`, `format` | `{ command: 'select', rows: [rows] }`: an array of row objects |
+| `selectrow` | `select`, `from` | `where`, `groupBy`, `order`, `format` | `{ command: 'selectrow', row }`: the first row, or `false` |
+| `update` | `from`, `data` | | `{ command: 'update', updated: [id] }`: the ID of the updated row. With a primary key of `0` (or empty) it inserts a new row and returns `[newId]` |
+| `delete` | `from` | `where`, `order`, `limit` | `{ command: 'delete', deleted: { table: [ids] } }` |
 
 ```js
-$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 17.5 } });            // update
-$JDB.query({ command: 'update', from: 'book', data: { IDbook: 0, title: 'New', year: 2026 } }); // insert
+$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 17.5 } });            // update: updated [3]
+$JDB.query({ command: 'update', from: 'book', data: { IDbook: 0, title: 'New', year: 2026 } }); // insert: updated [newId]
 $JDB.query({ command: 'delete', from: 'loan', where: 'returned = ""', limit: 10 });
 ```
 
@@ -194,25 +195,40 @@ How it works is described in [docs/internals.md](docs/internals.md).
 
 ## Debug
 
+Two independent options:
+
+- `stats: true` measures every public call (`set()`, `reset()`, `query()`, `export()`): the time of each
+  phase and, for a select, the row statistics. `debugStats(log = true)` returns the measure of the last call (`false` with stats off)
+  and, with debug on, logs it again: `debugStats(false)` only reads it.
+- `debug` decides where the measures go: `true` prints them in the console, a function receives them.
+  With debug off nothing is logged, but `debugStats()` still works.
+
 ```js
-$JDB.set({ debug: true, stats: true });              // logs in the console
-$JDB.set({ debug: (log) => myLogger(log) });         // logs passed to your function
-$JDB.set({ debug: false });                          // off (default)
+$JDB.set({ stats: true, debug: true });              // measures, logged in the console
+$JDB.set({ stats: true, debug: (log) => myLogger(log) }); // measures passed to your function
+$JDB.set({ stats: true, debug: false });             // measures, read them with debugStats()
+$JDB.set({ stats: false });                          // off (default)
 ```
 
-Every log is an object with a `type`:
+`set()` without the `stats` or `debug` key keeps the current setting.
 
-| `type` | When | Content |
-|---|---|---|
-| `performance` | end of every `set()` and `query()` | `function` (command), `info` (the query), `start`, `end`, `time` (total, in ms), `step: [{func, time}]` (time of every phase, in ms) |
-| `stats` | after every select, with `stats: true` | `title`, `data`: table rows, processed, found and returned rows |
-| `select` | `logQuerySelect()` | `title`, `data`: rows of the last select |
-| `update` | `logUpdate()` | `title`, `data`: rows changed by the last insert, update or delete |
-| `table` | `logTable()` or `logTable(name, …)` | `title`, `data`: columns and types of each table |
-| `clear` | `logClear()` | |
+The measure of a call (from `debugStats()`, or the log with `type: 'stats'`):
 
-`debugPerformanceGet()` returns the timing block of the last `set()` or `query()`. With debug off the engine
-makes no extra calls and the log functions do nothing.
+| Key | Content |
+|---|---|
+| `func` | the call: `set`, `select`, `update`, …; an inner call is appended, e.g. `update -> export` when storage saves the data |
+| `info` | the query object (`query()`, `export()`), otherwise `false` |
+| `start`, `end`, `time` | start and end (`performance.now()`), total time in ms |
+| `data` | the phases, in order: `[{func, time, info}]`, time in ms |
+| `result` | select only: `possible`, `processed`, `finded` and `returned` rows; otherwise `false` |
+| `error` | `{code, func, message}` when the call throws, otherwise `false` |
+
+With `stats: false` the engine makes no extra calls and does not count the rows.
+
+`debugTable(tables = [], log = true)` returns the structure of the tables listed in the array `tables` (all of them when it is empty):
+columns, types, the last value of the primary key and the number of rows. It returns the list of
+`{title, data}` and, with debug on and `log` true, logs each one as `{type: 'table', title, data}`.
+Example: `debugTable(['book', 'loan'], false)`.
 
 ## Browser support
 

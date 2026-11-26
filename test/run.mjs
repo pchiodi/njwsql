@@ -5,7 +5,7 @@
 // njwsqlService tests (dist/njwsql.js):
 //  - cases of test/cases.mjs: EARLY and FIXED with an explicit expected result, SAME compared with
 //    test/expected.json (results checked against the original JavaScript version)
-//  - export, debug phases (constants of src/assembly/debug.ts <-> _cfg.lang.performance), debug logs
+//  - export, debug phases (constants of src/assembly/debug.ts <-> _cfg.lang.performance), statistics
 //  - package formats: import / require of 'njwsql' (dist/njwsql.mjs, dist/njwsql.cjs)
 // Usage: npm test                      (node test/run.mjs [--verbose])
 //        node test/run.mjs --update    regenerates test/expected.json from the current results
@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { ROOT, createDb, testDbConfig, normalize } from './env.mjs';
+import { ROOT, createDb, testDbConfig, normalize, queryData } from './env.mjs';
 import { EARLY, SAME, FIXED, ERRORS } from './cases.mjs';
 
 const verbose = process.argv.includes('--verbose');
@@ -30,7 +30,7 @@ const check = (name, fn) => { try { fn(); ok(name); } catch (e) { ko(name, { err
 const db = createDb();
 db.set(testDbConfig());
 const run = (q) => {
-	try { return normalize(db.query(structuredClone(q))); }
+	try { return normalize(queryData(db.query(structuredClone(q)))); }
 	catch (e) { return { error: e.message }; }
 };
 const fixed = ([name, q, expected]) => {
@@ -95,7 +95,7 @@ check('selectrow does not change the query object', () => {
 });
 
 check('the same column twice in the select is allowed', () => {
-	const rows = normalize(db.query({ command: 'select', select: 'IDbook, title, IDbook', from: 'book', where: 'IDbook = 1' }));
+	const rows = normalize(queryData(db.query({ command: 'select', select: 'IDbook, title, IDbook', from: 'book', where: 'IDbook = 1' })));
 	assert.deepEqual(Object.keys(rows[0]), ['IDbook', 'title']);
 });
 
@@ -120,34 +120,95 @@ check('debug phases aligned with src/assembly/debug.ts', () => {
 });
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-// Debug logs with the function passed to set()
-check('debug: logs passed to the function', () => {
+// Statistics: one measure for every public call (set, reset, query, export)
+const selectQuery = { command: 'select', select: 'title', from: 'book', where: 'year > 2010', order: 'year', limit: 3 };
+check('stats: one measure per call, passed to the debug function', () => {
 	const logs = [];
 	const d = createDb();
 	d.set({ ...testDbConfig(), debug: (e) => logs.push(normalize(e)), stats: true });
-	d.query({ command: 'select', select: 'title', from: 'book', where: 'year > 2010', order: 'year', limit: 3 });
-	d.logQuerySelect();
-	d.logTable('genre');
+	d.query(selectQuery);
 	d.query({ command: 'update', from: 'genre', data: { IDgen: 0, name: 'New', desc: '', css: '' } });
-	d.logUpdate();
-	d.logClear();
-	assert.deepEqual(logs.map(e => e.type), ['performance', 'stats', 'performance', 'select', 'table', 'performance', 'update', 'clear']);
-	const perf = logs[2];
-	assert.equal(perf.function, 'select');
-	assert.ok(typeof perf.time === 'number' && perf.time >= 0);
-	assert.deepEqual(perf.step.map(s => s.func), ['wasm input', 'query from', 'query select', 'query order', 'query where', 'query limit', 'query group by', 'rows request', 'result order', 'result limit', 'wasm output', 'result format']);
-	assert.ok(perf.step.every(s => typeof s.time === 'number' && s.time >= 0));
-	assert.deepEqual(logs[1].data.map(r => r.Count), [15, 15, 10, 3]);	// books, processed, with year > 2010, returned (limit 3)
-	assert.equal(logs[3].data.length, 4);	// 3 rows + total row
+	d.export({ from: 'genre' });
+	assert.deepEqual(logs.map(e => e.type + ' ' + e.func), ['stats set', 'stats select', 'stats update', 'stats export']);
+	const sel = logs[1];
+	assert.deepEqual(sel.info, selectQuery);
+	assert.ok(typeof sel.time === 'number' && sel.time >= 0);
+	assert.deepEqual(sel.data.map(s => s.func), ['wasm input', 'query from', 'query select', 'query order', 'query where', 'query limit', 'query group by', 'rows request', 'result order', 'result limit', 'wasm output', 'result format']);
+	assert.ok(sel.data.every(s => typeof s.time === 'number' && s.time >= 0));
+	// books, processed, with year > 2010, returned (limit 3)
+	assert.deepEqual([sel.result.possible, sel.result.processed, sel.result.finded, sel.result.returned], [15, 15, 10, 3]);
+	assert.equal(sel.error, false);
+	assert.equal(logs[2].result, false);
+	assert.equal(normalize(d.debugStats(false)).func, 'export');
 });
-check('debug off: no logs and no statistics', () => {
+check('stats with debug off: nothing is logged, debugStats() returns the last measure', () => {
+	const logs = [];
+	const d = createDb();
+	d.set({ ...testDbConfig(), debug: (e) => logs.push(e), stats: true });
+	d.set({ debug: false });
+	d.query(selectQuery);
+	assert.equal(logs.length, 1);	// only the first set()
+	assert.equal(d.debugStats(false).func, 'select');
+	assert.equal(d.debugStats(false).result.returned, 3);
+});
+check('stats off: no measures', () => {
 	const logs = [];
 	const d = createDb();
 	d.set({ ...testDbConfig(), debug: (e) => logs.push(e) });
-	d.set({ debug: false });
-	d.query({ command: 'select', select: 'title', from: 'book' });
-	d.logTable();
-	assert.equal(logs.length, 1);	// only the timing block of the first set()
+	d.query(selectQuery);
+	assert.equal(logs.length, 0);
+	assert.equal(d.debugStats(false), false);
+});
+check('debugStats and debugTable: log only when asked', () => {
+	const logs = [];
+	const d = createDb();
+	d.set({ ...testDbConfig(), debug: (e) => logs.push(e), stats: true });
+	logs.length = 0;
+	assert.equal(d.debugStats(false).func, 'set');
+	assert.equal(d.debugTable(['genre', 'book'], false).length, 2);
+	assert.equal(logs.length, 0);
+	d.debugStats();
+	d.debugTable(['genre']);
+	assert.deepEqual(logs.map(e => e.type), ['stats', 'table']);
+	assert.equal(d.debugTable().length, Object.keys(d.DB).length);	// no names: all the tables
+});
+check('stats: an inner call is part of the outer measure', () => {
+	const store = {};
+	const localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+	const logs = [];
+	const d = createDb({ localStorage });
+	d.set({ ...testDbConfig(), storage: true, stats: true, debug: (e) => logs.push(e) });
+	logs.length = 0;
+	d.query({ command: 'update', from: 'book', data: { IDbook: 1, price: 10 } });	// saves with export()
+	assert.equal(logs.length, 1);
+	assert.equal(logs[0].func, 'update -> export');
+	assert.equal(logs[0].data.at(-1).func, 'storage update');
+	d.reset({ db: {} });
+	assert.equal(logs.length, 2);
+	assert.equal(logs[1].func, 'reset -> set');
+	assert.equal(d.debugStats(false).run, false);
+});
+check('stats: an error closes the measure', () => {
+	const d = createDb();
+	d.set({ ...testDbConfig(), stats: true });
+	assert.throws(() => d.query({ command: 'select', select: 'nope', from: 'book' }));
+	assert.equal(d.debugStats(false).error.code, 'JS-004061');
+	assert.equal(d.debugStats(false).run, false);
+	assert.throws(() => d.reset({ db: { t: { column: { a: { type: 'nope' } }, data: [] } } }));	// error in the inner set()
+	assert.equal(d.debugStats(false).error.code, 'JS-004000');
+	assert.equal(d.debugStats(false).run, false);
+	d.set(testDbConfig());
+	assert.equal(d.debugStats(false).func, 'set');
+	assert.equal(d.debugStats(false).error, false);
+});
+check('reset does not change the object it receives', () => {
+	const d = createDb();
+	d.set(testDbConfig());
+	const v = { db: {} };
+	d.reset(v);
+	assert.deepEqual(v, { db: {} });
+	d.reset();
+	assert.deepEqual(Object.keys(d.DB), []);
 });
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -155,7 +216,7 @@ check('debug off: no logs and no statistics', () => {
 const pkgQuery = (C) => {
 	const d = new C();
 	d.set(testDbConfig());
-	return normalize(d.query({ command: 'select', select: 'IDbook', from: 'book', where: 'year > 2020', order: 'IDbook' }));
+	return normalize(d.query({ command: 'select', select: 'IDbook', from: 'book', where: 'year > 2020', order: 'IDbook' }).rows);
 };
 const pkgExpected = [{ IDbook: 13 }, { IDbook: 14 }, { IDbook: 15 }];
 try {
