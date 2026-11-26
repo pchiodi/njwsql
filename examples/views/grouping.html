@@ -118,12 +118,17 @@
 					</h2>
 					<ul>
 						<li>
-							<code>COUNT</code> takes a column, usually the primary key: <code>COUNT(IDbook)</code>.
-							<code>COUNT(*)</code> is not supported.
+							<code>COUNT(*)</code> counts all the rows. <code>COUNT(column)</code> counts the rows where the column is not
+							<code>null</code>: in a <code>LEFT JOIN</code>, <code>COUNT(book.IDbook)</code> gives 0 for an author without books.
 						</li>
 						<li>
-							<code>SUM</code>, <code>MIN</code> and <code>MAX</code> work on numeric columns
-							(<code>int</code>, <code>number</code>, <code>primary</code>), not on dates.
+							Without <code>groupBy</code> the result always has one row: if no row passes the filter,
+							<code>COUNT</code> is 0 and <code>SUM</code>, <code>MIN</code> and <code>MAX</code> are <code>null</code>.
+						</li>
+						<li>
+							<code>SUM</code> works on numeric columns (<code>int</code>, <code>number</code>, <code>primary</code>).
+							<code>MIN</code> and <code>MAX</code> also on <code>date</code> and <code>dateTime</code> columns: the
+							result is formatted like the column, <code>MIN(birthDate) AS oldest</code>.
 						</li>
 					</ul>
 				</section>

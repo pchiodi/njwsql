@@ -94,9 +94,44 @@ check('selectrow does not change the query object', () => {
 	assert.deepEqual(Object.keys(q), ['command', 'select', 'from', 'where']);
 });
 
+check('the columns of the result follow the order of the select', () => {
+	const keys = (q) => Object.keys(queryData(db.query(q))[0]);
+	assert.deepEqual(keys({ command: 'select', select: 'book.title, author.surname', from: 'author, book', where: 'book.autID = author.IDaut' }), ['book.title', 'author.surname']);
+	assert.deepEqual(keys({ command: 'select', select: 'COUNT(*) AS n, autID', from: 'book', groupBy: 'autID' }), ['n', 'autID']);
+	assert.deepEqual(keys({ command: 'select', select: 'CONCAT(name, " ", surname) AS full, name', from: 'author' }), ['full', 'name']);
+	assert.deepEqual(keys({ command: 'select', select: 'year AS y, title', from: 'book', order: 'price DESC' }), ['y', 'title']);
+});
+
 check('the same column twice in the select is allowed', () => {
 	const rows = normalize(queryData(db.query({ command: 'select', select: 'IDbook, title, IDbook', from: 'book', where: 'IDbook = 1' })));
 	assert.deepEqual(Object.keys(rows[0]), ['IDbook', 'title']);
+});
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Query formats: formatCol<Name>( row, format ) added to the prototype, one pass per row
+check('query format: custom function with the whole row and its own options', () => {
+	const d = createDb();
+	d.set(testDbConfig());
+	const proto = Object.getPrototypeOf(d);
+	proto.formatColTestLabel = function (row, format) { return format.prefix + row[format.alias] + ' ' + row.surname; };
+	proto.formatColTestYear = function (row, format) { return String(row[format.alias]).slice(0, 4); };
+	try {
+		const q = { command: 'select', select: 'name, surname, birthDate, registered', from: 'member', where: 'IDmem = 1' };
+		// native formats
+		assert.deepEqual(normalize(queryData(d.query(q))), [{ name: 'Giulia', surname: 'Ravizza', birthDate: '12/04/1988', registered: '15/01/2023 10:24' }]);
+		// a custom format replaces the native one of a date column and receives the raw Y-m-d value
+		const rows = normalize(queryData(d.query({ ...q, format: { name: { func: 'TestLabel', prefix: '> ' }, registered: { func: 'TestYear' } } })));
+		assert.deepEqual(rows, [{ name: '> Giulia Ravizza', surname: 'Ravizza', birthDate: '12/04/1988', registered: '2023' }]);
+		// a native format on another column of the same type
+		const day = normalize(queryData(d.query({ ...q, select: 'registered, registered AS day', format: { day: { func: 'Date' } } })));
+		assert.deepEqual(day, [{ registered: '15/01/2023 10:24', day: '15/01/2023' }]);
+	} finally {
+		delete proto.formatColTestLabel;
+		delete proto.formatColTestYear;
+	}
+});
+check('query format: a hidden column is not in the result', () => {
+	assert.equal(errorCode((() => { try { db.query({ command: 'select', select: 'title', from: 'book', order: 'year', format: { year: { func: 'Date' } } }); } catch (e) { return e; } })()), 'JS-004060');
 });
 
 check('export', () => {
@@ -136,7 +171,7 @@ check('stats: one measure per call, passed to the debug function', () => {
 	assert.deepEqual(sel.data.map(s => s.func), ['wasm input', 'query from', 'query select', 'query order', 'query where', 'query limit', 'query group by', 'rows request', 'result order', 'result limit', 'wasm output', 'result format']);
 	assert.ok(sel.data.every(s => typeof s.time === 'number' && s.time >= 0));
 	// books, processed, with year > 2010, returned (limit 3)
-	assert.deepEqual([sel.result.possible, sel.result.processed, sel.result.finded, sel.result.returned], [15, 15, 10, 3]);
+	assert.deepEqual([sel.result.possible, sel.result.processed, sel.result.found, sel.result.returned], [15, 15, 10, 3]);
 	assert.equal(sel.error, false);
 	assert.equal(logs[2].result, false);
 	assert.equal(normalize(d.debugStats(false)).func, 'export');

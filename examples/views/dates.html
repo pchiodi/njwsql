@@ -183,6 +183,28 @@
 							format:  { returnedDay: { func: 'Date' } }
 						});
 					</textarea>
+					<p>
+						A format calls <code>formatCol</code> + <code>func</code> with the whole row and the format object
+						(with <code>alias</code> added), and puts the returned value in the column. You can add your own
+						functions to the prototype and pass them options. A format of the query replaces the automatic date
+						format of that column: the function receives the stored <code>Y-m-d</code> value.
+					</p>
+					<textarea class="code">
+						njwsqlService.prototype.formatColAge = function( row, format ){
+							const birth = row[format.alias];
+							let age = Number(format.at.slice(0, 4)) - Number(birth.slice(0, 4));
+							if( format.at.slice(5)<birth.slice(5) ){
+								age--;
+							}
+							return age;
+						};
+						$JDB.query({
+							command: 'select',
+							select:  'name, surname, birthDate, birthDate AS age',
+							from:    'author',
+							format:  { age: { func: 'Age', at: '2026-11-26' } }
+						});
+					</textarea>
 				</section>
 
 				<!-- Query results -->
@@ -203,6 +225,25 @@
 
 		</div>
 		<script>
+			/////////////////////////////////////////////////////////////////////////////////////////////
+			/**
+			 * Custom format: the age on the date format.at, from a date column (Y-m-d).
+			 * @param {Object} row
+			 * @param {Object} format
+			 * @return {Number}
+			*/
+			njwsqlService.prototype.formatColAge = function( row, format ){
+				///////////////////////////////
+				const birth = row[format.alias];
+				let age = Number(format.at.slice(0, 4)) - Number(birth.slice(0, 4));
+				///////////////////////////////
+				if( format.at.slice(5)<birth.slice(5) ){
+					age--;
+				}
+				///////////////////////////////
+				return age;
+				///////////////////////////////
+			};
 			/////////////////////////////////////////////////////////////////////////////////////////////
 			const examples = [
 								{
@@ -226,14 +267,24 @@
 									'query': {'command': 'select', 'select': 'name, surname, birthDate', 'from': 'author', 'order': 'birthDate DESC', 'limit': 10}
 								},
 								{
+									'label': 'The oldest and the youngest birth date',
+									'note': 'MIN, MAX of a date',
+									'query': {'command': 'select', 'select': 'MIN(birthDate) AS oldest, MAX(birthDate) AS youngest', 'from': 'author'}
+								},
+								{
 									'label': 'The oldest author',
-									'note': 'selectrow + ORDER BY instead of MIN',
+									'note': 'selectrow + ORDER BY: the whole row',
 									'query': {'command': 'selectrow', 'select': 'name, surname, birthDate', 'from': 'author', 'order': 'birthDate ASC'}
 								},
 								{
 									'label': 'Only the day of a dateTime',
 									'note': 'query format',
 									'query': {'command': 'select', 'select': 'IDloan, returned, returned AS returnedDay', 'from': 'loan', 'where': 'returned<>""', 'limit': 10, 'format': {'returnedDay': {'func': 'Date'}}}
+								},
+								{
+									'label': 'The age of the authors',
+									'note': 'a custom format: formatColAge',
+									'query': {'command': 'select', 'select': 'name, surname, birthDate, birthDate AS age', 'from': 'author', 'order': 'birthDate DESC', 'limit': 10, 'format': {'age': {'func': 'Age', 'at': '2026-11-26'}}}
 								},
 								{
 									'label': 'An invalid date',

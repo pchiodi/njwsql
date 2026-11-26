@@ -87,7 +87,7 @@ var njwsqlService = function(){
 									'statsResult': {
 													'possible': 'Table rows',
 													'processed': 'Processed rows',
-													'finded': 'Found rows',
+													'found': 'Found rows',
 													'returned': 'Returned',
 									}
 						},
@@ -567,49 +567,48 @@ njwsqlService.prototype.rowsBuild = function( result, query ){
 	const cols = result.cols;
 	const rows = result.rows;
 	const tc = cols.length;
-	/////////////////////////////// Internal formats (date / dateTime columns)
-	const format = {};
+	const queryFormat = query['format'] || {};
+	const formatMap = {};
+	/////////////////////////////// Native formats (date / dateTime columns)
 	for( let i=0, ti=result.fmt.length; i<ti; i++ ){
-		format[ result.fmt[i][0] ] = result.fmt[i][1];
+		formatMap[result.fmt[i][0]] = {'func': result.fmt[i][1]};
 	}
-	/////////////////////////////// External formats (query.format)
-	if( query['format'] ){
-		for( let alias in query.format ){
-			///////////////////////////////
-			const formatCfg = query.format[alias] || {};
-			///////////////////////////////
-			if( result.all.includes(alias)===false ){
-				/////////////////////////////// No valid data found for column "#0#"!
-				this.throwError('queryFormat', 'JS-004060', [alias]);
-			}
-			if( !this['formatCol' + formatCfg.func] ){
-				/////////////////////////////// Invalid format function "#0#"!
-				this.throwError('formatRowsColSet', 'JS-004110', [formatCfg.func]);
-			}
-			///////////////////////////////
-			format[alias] = formatCfg.func;
+	/////////////////////////////// Query formats: they replace the native format of the same column
+	for( let alias in queryFormat ){
+		///////////////////////////////
+		if( cols.includes(alias)===false ){
+			/////////////////////////////// No valid data found for column "#0#"!
+			this.throwError('rowsBuild', 'JS-004060', [alias]);
 		}
+		///////////////////////////////
+		formatMap[alias] = queryFormat[alias] || {};
+	}
+	/////////////////////////////// Format list: function name and configuration with the alias
+	const formatList = [];
+	for( let alias in formatMap ){
+		///////////////////////////////
+		const fn = 'formatCol' + formatMap[alias].func;
+		///////////////////////////////
+		if( typeof this[fn]!=='function' ){
+			/////////////////////////////// Invalid format function "#0#"!
+			this.throwError('rowsBuild', 'JS-004110', [formatMap[alias].func]);
+		}
+		///////////////////////////////
+		formatList.push({'fn': fn, 'format': {...formatMap[alias], 'alias': alias}});
 	}
 	///////////////////////////////
-	const formatCol = [];
-	for( let c=0; c<tc; c++ ){
-		if( format[cols[c]] ){
-			formatCol.push([ c, 'formatCol' + format[cols[c]] ]);
-		}
-	}
-	///////////////////////////////
+	const tf = formatList.length;
 	const list = new Array( rows.length );
 	for( let r=0, tr=rows.length; r<tr; r++ ){
 		///////////////////////////////
 		const values = rows[r];
-		for( let f=0, tf=formatCol.length; f<tf; f++ ){
-			const c = formatCol[f][0];
-			values[c] = this[ formatCol[f][1] ]( values[c] );
-		}
-		///////////////////////////////
 		const row = {};
 		for( let c=0; c<tc; c++ ){
 			row[cols[c]] = values[c];
+		}
+		/////////////////////////////// One pass: each column gets its own format
+		for( let f=0; f<tf; f++ ){
+			row[formatList[f].format.alias] = this[formatList[f].fn]( row, formatList[f].format );
 		}
 		list[r] = row;
 		///////////////////////////////
@@ -677,17 +676,23 @@ njwsqlService.prototype.checkColValue = function( tableName, key, col, value ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.formatColDate = function( value ){
+njwsqlService.prototype.formatColDate = function( row, format ){
 	///////////////////////////////
-	if( value===null || value===undefined ) return value;
+	const value = row[format.alias];
+	if( value===null || value===undefined ){ 
+		return value;
+	}
 	const parts = this.dateParse( value, 'date' );
 	return parts===false ? '' : this.dateFormat( parts, this._cfg.format.date.from.date );
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.formatColDateTime = function( value ){
+njwsqlService.prototype.formatColDateTime = function( row, format ){
 	///////////////////////////////
-	if( value===null || value===undefined ) return value;
+	const value = row[format.alias];
+	if( value===null || value===undefined ){ 
+		return value;
+	}
 	const parts = this.dateParse( value, 'dateTime' );
 	return parts===false ? '' : this.dateFormat( parts, this._cfg.format.date.from.dateTime );
 	///////////////////////////////
@@ -1070,7 +1075,7 @@ njwsqlService.prototype.statsResults = function( stats ){
 						'possible': stats[0],
 						'possibleLabel': stats[4],
 						'processed': stats[1],
-						'finded': stats[2],
+						'found': stats[2],
 						'returned': stats[3],
 		};
 

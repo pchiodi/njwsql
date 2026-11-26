@@ -148,6 +148,27 @@ $JDB.query({ command: 'update', from: 'book', data: { IDbook: 0, title: 'New', y
 $JDB.query({ command: 'delete', from: 'loan', where: 'returned = ""', limit: 10 });
 ```
 
+### Formatting the result: `format`
+
+`format` formats columns of the result, by name or alias: `{ column: { func: 'Name', ...options } }` calls
+`formatColName( row, format )` on every row and puts the value it returns in the column. `row` is the whole row,
+`format` the object of the query with `alias` added, so the function can read its own options. The built-in
+functions are `Date` and `DateTime` (`formatDate.from`), applied automatically to the date columns: a format of
+the query replaces them for that column, and receives the stored `Y-m-d` value. Add your own functions to the
+prototype:
+
+```js
+njwsqlService.prototype.formatColStatus = function( row, format ){
+	return format.labels[row[format.alias]] || '';
+};
+$JDB.query({
+	command: 'select',
+	select:  'IDloan, status',
+	from:    'loan',
+	format:  { status: { func: 'Status', labels: { 1: 'Open', 2: 'Returned' } } },
+});
+```
+
 Invalid queries throw an `Error` whose message starts with a code, e.g.
 `JS-004053 njwsqlService.queryFrom: Table "boook" not found!`. The texts are in `_cfg.lang.error`.
 
@@ -156,10 +177,10 @@ Invalid queries throw an `Error` whose message starts with a code, e.g.
 | Clause | Supported |
 |---|---|
 | `from` | `a, b` (cross join filtered by `where`), `a LEFT [OUTER] JOIN b ON …`, `a [INNER] JOIN b ON …`, up to 6 tables |
-| `select` | `*`, `table.*`, `col`, `table.col`, `… AS alias`, `CONCAT(…)`, `COUNT(…)`, `SUM(…)`, `MAX(…)`, `MIN(…)`, `RAND()` |
+| `select` | `*`, `table.*`, `col`, `table.col`, `… AS alias`, `CONCAT(…)`, `COUNT(…)`, `COUNT(*)`, `SUM(…)`, `MAX(…)`, `MIN(…)` (numbers, also dates for `MAX` / `MIN`), `RAND()` |
 | `where` | `=` `<>` `!=` `>` `>=` `<` `<=`, `LIKE "%…%"`, `NOT LIKE`, `IN (1, 2, "a")`, `NOT IN`, `value IN column` (comma-separated list in a column), `IS [NOT] NULL`, `AND`, `OR`, `NOT`, brackets |
 | `groupBy` | one or more columns or aliases. Aggregates without `groupBy` produce a single row |
-| `order` | `col [ASC|DESC], …` (stable sort) |
+| `order` | `col [ASC\|DESC], …` (stable sort) |
 | `limit` | `n` or `offset, count`: positive integers (the offset can also be 0) |
 
 Values are strings in double (or single) quotes or numbers. Comparisons follow JavaScript semantics
@@ -167,28 +188,33 @@ Values are strings in double (or single) quotes or numbers. Comparisons follow J
 
 ## Performance
 
-Median times on Node 24. The reference is the previous pure-JavaScript implementation of the same API
-(not included in this repository):
+Median times on Node 24, with `stats` off. The reference is the previous pure-JavaScript implementation of
+the same API (not included in this repository):
 
 | Scenario | JavaScript | WebAssembly | Speed-up |
 |---|---:|---:|---:|
-| `WHERE year > 2000 AND price < 20` on 100,000 rows (16k results) | 135 ms | 7.1 ms | **19×** |
-| `WHERE year = 2015 AND pages > 800` on 100,000 rows (hash index) | 127 ms | 0.11 ms | **> 1000×** |
-| `LIKE "%…%"` on 100,000 rows | 58 ms | 5.0 ms | **11×** |
-| `ORDER BY price DESC, IDbook LIMIT 10` on 100,000 rows | 135 ms | 6.7 ms | **20×** |
-| `GROUP BY` + `COUNT` on 100,000 rows | 31 ms | 4.3 ms | **7×** |
-| `LEFT JOIN` 200 × 2,000 rows | 266 ms | 0.55 ms | **~480×** |
-| query on a 15-row table | 0.05 ms | 0.05 ms | same |
-| `set()` loading 102,200 rows | 20 ms | 77 ms | 0.3× |
+| 3 tables `a, b, c` + `WHERE`: 3,000 × 1,000 × 400 rows | > 120 s | 0.23 ms | **> 500,000×** |
+| 3 tables `LEFT JOIN`: 3,000 × 1,000 × 400 rows | 2,621 ms | 0.26 ms | **~10,000×** |
+| `WHERE year = 2015 AND pages > 800` on 100,000 rows (hash index) | 126 ms | 0.20 ms | **~640×** |
+| 2 tables `LEFT JOIN`: 200 × 1,000 rows | 120 ms | 0.38 ms | **~320×** |
+| 2 tables `a, b` + `WHERE`: 1,000 × 200 rows | 130 ms | 0.49 ms | **~260×** |
+| `WHERE year > 2000 AND price < 20` on 100,000 rows | 134 ms | 6.5 ms | **21×** |
+| `ORDER BY price DESC, IDbook LIMIT 10` on 100,000 rows | 131 ms | 7.1 ms | **19×** |
+| `LIKE "%…%"` on 100,000 rows | 57 ms | 5.1 ms | **11×** |
+| `GROUP BY` + `COUNT` on 100,000 rows | 34 ms | 4.4 ms | **8×** |
+| query on a 15-row table | 0.05 ms | 0.02 ms | same |
+| `set()` loading 104,615 rows | 22 ms | 83 ms | 0.3× |
 
-In the demo, the 3-table join "Loans not yet returned" (3,000 × 1,000 × 400 rows) takes about **1.3 ms** with
-WebAssembly. The JavaScript engine did not finish within 2 minutes.
+The more tables a query joins, the larger the gain. With commas the JavaScript engine tries every combination
+of rows (1.2 billion with the three tables above), and with `LEFT JOIN` it compares each row with all the rows
+of the joined table. The WebAssembly engine uses hash indexes on the join conditions and reads only the
+matching rows.
 
 Trade-offs:
 
 - `set()` is slower, because the data is serialized and copied into the engine (the JavaScript version only
   keeps a reference). You pay it once, when loading.
-- The file is larger: 36 KB instead of 8 KB (brotli).
+- The file is larger: 38 KB instead of 8 KB (minified, brotli).
 - On tiny tables both engines are equally fast. The difference shows up from a few thousand rows, and with joins.
 
 How it works is described in [docs/internals.md](docs/internals.md).
@@ -220,7 +246,7 @@ The measure of a call (from `debugStats()`, or the log with `type: 'stats'`):
 | `info` | the query object (`query()`, `export()`), otherwise `false` |
 | `start`, `end`, `time` | start and end (`performance.now()`), total time in ms |
 | `data` | the phases, in order: `[{func, time, info}]`, time in ms |
-| `result` | select only: `possible`, `processed`, `finded` and `returned` rows; otherwise `false` |
+| `result` | select only: `possible`, `processed`, `found` and `returned` rows; otherwise `false` |
 | `error` | `{code, func, message}` when the call throws, otherwise `false` |
 
 With `stats: false` the engine makes no extra calls and does not count the rows.

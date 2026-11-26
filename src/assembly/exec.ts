@@ -18,9 +18,11 @@ import { splitTopCommas } from "./lexer";
 import { perf, isDbg, P_ROWS_REQUEST, P_RESULT_ORDER, P_RESULT_LIMIT } from "./debug";
 import {
 	Query, Expr, Operand, Slot, Func,
-	S_COL, O_LIT, O_COL, O_FUNC, O_LIST,
+	S_COL, S_FUNC, 
+	O_LIT, O_COL, O_FUNC, O_LIST,
 	X_AND, X_OR, X_NOT, X_EQ, X_NE, X_GT, X_GE, X_LT, X_LE, X_LIKE, X_IN,
-	F_CONCAT, F_COUNT, F_MAX, F_MIN, F_SUM, J_LEFT, likeMatch
+	F_CONCAT, F_COUNT, F_MAX, F_MIN, F_SUM, J_LEFT, 
+	likeMatch
 } from "./query";
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -39,7 +41,7 @@ let results: Array<RRow> = [];
 
 /////////////////////////////// statistics (returned only with debug on)
 export let stProcessed: i32 = 0;
-export let stFinded: i32 = 0;
+export let stFound: i32 = 0;
 
 const A = new Val();
 const B = new Val();
@@ -158,7 +160,7 @@ function emit(): void {
 		fv = null;
 	}
 	if (!allTrue(unchecked(Q.levelConj[nT]))) return;
-	stFinded++;
+	stFound++;
 	if (G_on) { groupAdd(); return; }
 	const idx = new StaticArray<i32>(nT);
 	for (let i = 0; i < nT; i++) unchecked(idx[i] = cur[i]);
@@ -231,6 +233,7 @@ let G_mapN = new Map<f64, i32>();
 let G_null = -1;
 let G_groups = new Array<RRow>();
 let G_vals = new Array<f64>();
+let G_strs = new Array<string>();
 let G_has = new Array<bool>();
 
 function groupInit(): void {
@@ -243,6 +246,7 @@ function groupInit(): void {
 	G_null = -1;
 	G_groups = new Array<RRow>();
 	G_vals = new Array<f64>();
+	G_strs = new Array<string>();
 	G_has = new Array<bool>();
 }
 
@@ -293,7 +297,11 @@ function groupAdd(): void {
 		const src = fv;
 		if (src !== null) for (let i = 0; i < nf; i++) nfv[i] = src[i];
 		G_groups.push(new RRow(idx, nfv));
-		for (let a = 0; a < na; a++) { G_vals.push(0); G_has.push(false); }
+		for (let a = 0; a < na; a++) { 
+			G_vals.push(0); 
+			G_strs.push(''); 
+			G_has.push(false); 
+		}
 	}
 	/////////////////////////////// aggregates
 	const base = gi * na;
@@ -306,6 +314,16 @@ function groupAdd(): void {
 			if (arg.k == O_LIT || A.k != K_NULL) { unchecked(G_vals[p] += 1); unchecked(G_has[p] = true); }
 			continue;
 		}
+		if (f.dateType > 0) {
+			/////////////////////////////// dates as text; null and '' (no date) are skipped, as NULL in SQL
+			if (A.k == K_NULL || A.s == "") continue;
+			const s = A.s;
+			if (!unchecked(G_has[p]) || (f.kind == F_MIN ? s < unchecked(G_strs[p]) : s > unchecked(G_strs[p]))) {
+				unchecked(G_strs[p] = s);
+				unchecked(G_has[p] = true);
+			}
+			continue;
+		}
 		if (A.k == K_NULL) continue;
 		const x = A.n;
 		if (!unchecked(G_has[p])) { unchecked(G_vals[p] = x); unchecked(G_has[p] = true); }
@@ -316,15 +334,33 @@ function groupAdd(): void {
 }
 
 function groupFinish(): void {
+	///////////////////////////////
 	const aggs = Q.aggFuncs;
 	const na = aggs.length;
+	/////////////////////////////// Aggregates without groupBy always give one row, also when no row passes the filter: COUNT is 0, SUM / MIN / MAX are null (as in SQL)
+	if( Q.implicitGroup && G_groups.length==0 ){
+		const idx = new StaticArray<i32>(nT);
+		for (let i = 0; i < nT; i++) unchecked(idx[i] = -1);
+		G_groups.push(new RRow(idx, new Array<Val | null>(Q.funcs.length)));
+		for( let a=0; a<na; a++ ){ 
+			G_vals.push(0); 
+			G_strs.push(''); 
+			G_has.push(false); 
+		}
+	}
+	///////////////////////////////
 	for (let g = 0; g < G_groups.length; g++) {
 		const gfv = G_groups[g].fv!;
 		for (let a = 0; a < na; a++) {
 			const fi = aggs[a];
 			const p = g * na + a;
-			if (Q.funcs[fi].kind == F_COUNT) gfv[fi] = Val.ofNum(G_vals[p]);
-			else gfv[fi] = G_has[p] ? Val.ofNum(G_vals[p]) : null;
+			if( Q.funcs[fi].kind==F_COUNT ){ 
+				gfv[fi] = Val.ofNum(G_vals[p]);
+			} else if( Q.funcs[fi].dateType>0 ){
+				gfv[fi] = G_has[p] ? Val.ofStr(G_strs[p]) : null;
+			} else {
+				gfv[fi] = G_has[p] ? Val.ofNum(G_vals[p]) : null;
+			}
 		}
 	}
 	results = G_groups;
@@ -332,6 +368,7 @@ function groupFinish(): void {
 	G_mapS = new Map<string, i32>();
 	G_mapN = new Map<f64, i32>();
 	G_vals = new Array<f64>();
+	G_strs = new Array<string>();
 	G_has = new Array<bool>();
 	G_on = false;
 }
@@ -481,7 +518,7 @@ export function execute(q: Query): Array<RRow> {
 	q.finishGroupBy();
 	q.plan();
 	stProcessed = 0;
-	stFinded = 0;
+	stFound = 0;
 	groupInit();
 	level(0);
 	if (G_on) groupFinish();
@@ -498,21 +535,13 @@ export function execute(q: Query): Array<RRow> {
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-/** Visible columns in the order of the original JavaScript version: FROM tables, row functions, aggregates */
+/** Visible columns in the order of the select */
 function visibleSlots(q: Query): Array<i32> {
 	const vis = new Array<i32>();
-	for (let t = 0; t < q.froms.length; t++) {
-		for (let i = 0; i < q.slots.length; i++) {
-			const s = q.slots[i];
-			if (!s.purge && s.kind == S_COL && s.ti == t) vis.push(i);
-		}
-	}
-	for (let pass = 0; pass < 2; pass++) {
-		for (let i = 0; i < q.slots.length; i++) {
-			const s = q.slots[i];
-			if (s.purge || s.kind == S_COL) continue;
-			const agg = q.funcs[s.fi].agg;
-			if ((pass == 0 && !agg) || (pass == 1 && agg)) vis.push(i);
+	for( let i=0; i<q.slotSelOrder.length; i++ ){
+		const si = q.slotSelOrder[i];
+		if( !q.slots[si].purge ){
+			vis.push(si);
 		}
 	}
 	return vis;
@@ -530,8 +559,7 @@ export function writeSelect(q: Query, rows: Array<RRow>): void {
 	let first = true;
 	for (let i = 0; i < vis.length; i++) {
 		const s = q.slots[vis[i]];
-		if (s.kind != S_COL) continue;
-		const dt = q.tables[s.ti].cols[s.ci].dateType;
+		const dt = s.kind == S_COL ? q.tables[s.ti].cols[s.ci].dateType : (s.kind == S_FUNC ? q.funcs[s.fi].dateType : 0);
 		if (dt == 0) continue;
 		if (!first) out.byte(44);
 		first = false;
@@ -555,7 +583,7 @@ export function writeSelect(q: Query, rows: Array<RRow>): void {
 		out.byte(44);
 		out.int(stProcessed);
 		out.byte(44);
-		out.int(stFinded);
+		out.int(stFound);
 		out.byte(44);
 		out.int(rows.length);
 		out.ascii(",[");

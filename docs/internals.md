@@ -99,16 +99,32 @@ All covered by `npm test` (the `[fix]` cases):
     ignored the words after the direction.
 16. The same alias for two different columns of the select throws `JS-004065`: the reference kept only the
     last one. `selectrow` no longer changes the query object it receives (the reference added `limit`).
+17. `COUNT(*)` counts all the rows: the reference threw `JS-004061` (column `*` not found). The parser turns
+    `*` into the literal `1`, so it is never `null` and in a `LEFT JOIN` the rows without a match are counted
+    too. `*` in the other functions is still `JS-004061`.
+18. Aggregates without `groupBy` always give one row: with no matching row `COUNT` is `0` and `SUM`, `MIN`,
+    `MAX` and the other columns are `null`, as in SQL. The reference returned no rows. With `groupBy` there are
+    still no groups and no rows.
 
 ## Extensions
 
 `INNER JOIN` / `JOIN … ON`, `LEFT OUTER JOIN`, `NOT LIKE`, `NOT IN`, `IS [NOT] NULL`, `NOT`, `!=`,
-single-quoted strings, case-insensitive keywords.
+single-quoted strings, case-insensitive keywords, `COUNT(*)`, `MIN` / `MAX` of `date` and `dateTime` columns
+(compared as `Y-m-d` text, empty values skipped, result formatted like the column: `Func.dateType` is added to
+`fmt` in the output of the module).
 
 ## Behaviour differences
 
 - The data passed to `set()` is copied. Changing those arrays later has no effect, and `update` does not
   modify the original objects. Use `export()` to read the data back.
+- The columns of the result follow the order of `select` (`Query.slotSelOrder`). The reference put the table
+  columns first, in the order of `from`, then the row functions and the aggregates.
+- Formats (`rowsBuild`): one map `alias → format`, filled with the date formats of the module (`fmt`) and
+  then with `query.format`, applied in a single pass per row as `row[alias] = this['formatCol' + func]( row,
+  {...format, alias} )`, as in the reference. A format of the query replaces the date format of the same column,
+  so it receives the stored `Y-m-d` value; the reference applied both, and the function received the value
+  already formatted. A format on a column that is not in the result (also a hidden one, used only by `order`
+  or `where`) throws `JS-004060`.
 - Only the columns declared in `column` are read. Missing keys become `null`.
 - Storage format: `{db: {table: {column, data}}}` under the key `njwsqlService-<name>`. As in the reference,
   it is written only after insert, update and delete.

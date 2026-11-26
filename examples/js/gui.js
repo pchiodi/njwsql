@@ -372,7 +372,7 @@ examplesGui.prototype.evStats = function( v ){
 		title += ' (' + 
 				 	'possible ' + this.formatN(v.result.possible) + ', ' +
 				 	'processed ' + this.formatN(v.result.processed) + ', ' +
-					'finded ' + this.formatN(v.result.finded) + ', ' +
+					'found ' + this.formatN(v.result.found) + ', ' +
 				 	'returned ' + this.formatN(v.result.returned) + 
 				')';
 	}

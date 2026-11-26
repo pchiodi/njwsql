@@ -98,6 +98,7 @@ export class Func {
 	alias: string;
 	args: Array<Operand> = [];
 	agg: bool;
+	dateType: i32 = 0;	// MIN / MAX of a date or dateTime column: compared as text, formatted like the column
 
 	constructor(kind: i32, alias: string) {
 		this.kind = kind;
@@ -172,6 +173,7 @@ export class Query {
 
 	slots: Array<Slot> = [];
 	slotByAlias: Map<string, i32> = new Map();
+	slotSelOrder: Array<i32> = [];
 
 	funcs: Array<Func> = [];
 	funcByAlias: Map<string, i32> = new Map();
@@ -311,12 +313,14 @@ export class Query {
 				const s = this.slots[i];
 				s.purge = false;
 				s.kind = kind; s.ti = ti; s.ci = ci; s.fi = fi;
+				if (!this.slotSelOrder.includes(i)) this.slotSelOrder.push(i);
 			}
 			return i;
 		}
 		const i = this.slots.length;
 		this.slots.push(new Slot(alias, kind, ti, ci, fi, purge));
 		this.slotByAlias.set(alias, i);
+		if (!purge) this.slotSelOrder.push(i);
 		return i;
 	}
 
@@ -400,7 +404,12 @@ export class Query {
 		const args = splitTopCommas(inner);
 		for (let i = 0; i < args.length; i++) {
 			const a = args[i];
-			if (a.length >= 2 && a.startsWith('"') && a.endsWith('"')) {
+			if( a=='*' && fk==F_COUNT ){
+				// COUNT(*) counts every row, like COUNT(1)
+				const o = new Operand(O_LIT, a);
+				o.v.setNum(1);
+				f.args.push(o);
+			} else if (a.length >= 2 && a.startsWith('"') && a.endsWith('"')) {
 				const o = new Operand(O_LIT, a);
 				o.v.setStr(a.substring(1, a.length - 1));
 				f.args.push(o);
@@ -440,6 +449,12 @@ export class Query {
 			case F_MIN:
 				if (!hasAlias) return "Alias is required!";
 				if (n != 1) return "Column count must be 1!";
+				/////////////////////////////// date / dateTime columns: Y-m-d strings, the text order is the date order
+				const o = f.args[0];
+				if (o.k == O_COL && this.tables[o.ti].cols[o.ci].dateType > 0) {
+					f.dateType = this.tables[o.ti].cols[o.ci].dateType;
+					return '';
+				}
 				return this.typeCheck(f.args, 1);
 			case F_SUM:
 				if (n != 1) return "Column count must be 1!";

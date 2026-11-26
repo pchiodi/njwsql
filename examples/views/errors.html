@@ -166,7 +166,7 @@
 						<tr>
 							<td>JS-004061</td>
 							<td>Column "…" not found in any table!</td>
-							<td>a column that does not exist: <code>select: 'titel'</code>. Also a column in the <code>data</code> of an update, and <code>COUNT(*)</code>, which is not supported</td>
+							<td>a column that does not exist: <code>select: 'titel'</code>. Also a column in the <code>data</code> of an update, and <code>*</code> in a function other than <code>COUNT</code>: <code>SUM(*)</code></td>
 						</tr>
 						<tr>
 							<td>JS-004063</td>
@@ -186,7 +186,7 @@
 						<tr>
 							<td>JS-004070</td>
 							<td>Error in select function "…": …</td>
-							<td>a function on a column of the wrong type: <code>MIN(title)</code>, <code>SUM(birthDate)</code>. <code>SUM</code>, <code>MIN</code> and <code>MAX</code> need a numeric column</td>
+							<td>a function on a column of the wrong type: <code>MIN(title)</code>, <code>SUM(birthDate)</code>. <code>SUM</code> needs a numeric column, <code>MIN</code> and <code>MAX</code> a numeric, <code>date</code> or <code>dateTime</code> column</td>
 						</tr>
 
 						<!-- WHERE -->
@@ -252,7 +252,7 @@
 						<tr>
 							<td>JS-004110</td>
 							<td>Invalid format function "…"!</td>
-							<td>a format that does not exist: <code>format: { title: { func: 'Upper' } }</code>. The formats are <code>Date</code> and <code>DateTime</code></td>
+							<td>a format that does not exist: <code>format: { title: { func: 'Upper' } }</code>, with no <code>formatColUpper</code> function. The built-in formats are <code>Date</code> and <code>DateTime</code>; your own are added to the prototype</td>
 						</tr>
 
 						<!-- UPDATE -->
