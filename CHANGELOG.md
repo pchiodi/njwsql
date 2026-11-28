@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
 ### Added
 
 - `COUNT(*)` counts all the rows, like `COUNT` of the primary key. In a `LEFT JOIN` it also counts the rows
@@ -15,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Custom formats: `format: { column: { func: 'Name', ...options } }` calls `formatColName( row, format )`, a
   function added to `njwsqlService.prototype`, with the whole row and the format object (with `alias`). It
   replaces the automatic date format of that column.
+- Escapes in strings, as in MySQL: `\"`, `\'`, `\\`, a doubled quote (`""`, `''`), `\n`, `\r`, `\t`. Before a
+  quote always closed the string, and `"a \"b\""` threw `JS-004083`. In `LIKE`, `\%` is a literal `%`.
 
 ### Changed
 
@@ -24,6 +28,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   first, in the order of `from`, then the functions and the aggregates: `select: 'book.title, loan.dateFrom'`
   with `from: 'loan, book'` gave `loan.dateFrom` first. `*` and `table.*` keep the order of `from` and of the
   column definitions.
+- **Breaking:** a backslash in a string escapes the next character and is removed, as in MySQL:
+  `"C:\temp"` is `C:<tab>emp`, a backslash is written `\\`. Before it was a plain character.
+- **Breaking:** `NULL` in `where` and `ON` works as in SQL: a comparison with `NULL` is never true, also when
+  negated. `n <> 9`, `NOT (n = 9)`, `n NOT IN (9)` and `txt NOT LIKE "a%"` no longer find the rows where the
+  value is `NULL`, `n > -5` no longer takes `NULL` as `0`, `txt LIKE "%"` no longer takes it as `''`, and two
+  `NULL` keys no longer match in a join. Use `IS NULL`: `n <> 9 OR n IS NULL`.
+- `value IN column` splits the value of the column on commas only: quotes in the data are plain characters.
 - `formatColDate` and `formatColDateTime` receive `( row, format )` instead of the value. A `format` on a
   hidden column (used only by `order` or `where`) throws `JS-004060` instead of being ignored.
 
@@ -32,6 +43,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Aggregates without `groupBy` always return one row, as in SQL: when no row passes the `where` filter,
   `COUNT` is `0` and `SUM`, `MIN` and `MAX` are `null`. Before the query returned no rows. With `groupBy`
   there are still no rows.
+- `order` on a column with `NULL` values: `NULL` is the smallest value, as in MySQL, first with `ASC` and last
+  with `DESC`. Before its position depended on the order of the rows.
+- A bracket inside a single-quoted string (`txt = '(a'`) no longer throws `JS-004191 Unbalanced brackets`.
+- `CONCAT` accepts strings in single quotes: `CONCAT(name, ' ', surname)` threw `JS-004061`.
 
 ## [0.2.0] - 2026-11-26
 
@@ -103,6 +118,7 @@ First public release.
 - Interactive demo (`index.html`) on a sample library database.
 - Error messages with a code (`JS-0040xx`) for every invalid query.
 
-[Unreleased]: https://github.com/pchiodi/njwsql/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/pchiodi/njwsql/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/pchiodi/njwsql/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/pchiodi/njwsql/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/pchiodi/njwsql/releases/tag/v0.1.0
