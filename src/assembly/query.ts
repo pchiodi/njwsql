@@ -14,7 +14,7 @@
 import { Val, toNumber } from "./value";
 import { Table, DB } from "./table";
 import { fail } from "./errors";
-import { Tok, tokenize, splitTopCommas, findAs, bracketsBalanced, T_EOF, T_WORD, T_NUM, T_STR, T_LP, T_RP, T_COMMA, T_OP } from "./lexer";
+import { Tok, tokenize, splitTopCommas, findAs, bracketsBalanced, quoteEnd, unquote, T_EOF, T_WORD, T_NUM, T_STR, T_LP, T_RP, T_COMMA, T_OP } from "./lexer";
 
 export const ALIAS_TABLE = "__alias__";
 
@@ -59,7 +59,7 @@ export class Operand {
 // Nodes of the condition tree
 export const X_AND = 0;
 export const X_OR = 1;
-export const X_NOT = 2;
+export const X_NOT = 2;	// not used in the tree: NOT is pushed down to the comparisons (negate)
 export const X_EQ = 3;
 export const X_NE = 4;
 export const X_GT = 5;
@@ -75,10 +75,27 @@ export class Expr {
 	b: Expr | null = null;
 	l: Operand | null = null;
 	r: Operand | null = null;
-	not: bool = false;
+	not: bool = false;		// negated comparison (NOT is pushed down to the comparisons, see negate)
+	isNull: bool = false;	// IS [NOT] NULL: the only comparison that is true with a NULL operand
 	pat: string = "";
 
 	constructor(op: i32) { this.op = op; }
+}
+
+/**
+ * NOT pushed down to the comparisons (De Morgan): NOT (a AND b) = NOT a OR NOT b, and each comparison
+ * gets the not flag. A comparison with a NULL operand is false also when negated (as in SQL), so
+ * NOT (n = 9) does not find the rows where n is NULL.
+ */
+function negate(e: Expr): Expr {
+	if (e.op == X_AND || e.op == X_OR) {
+		e.op = e.op == X_AND ? X_OR : X_AND;
+		e.a = negate(e.a!);
+		e.b = negate(e.b!);
+	} else {
+		e.not = !e.not;
+	}
+	return e;
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -150,13 +167,19 @@ export function likeLower(s: string): string {
 	return res;
 }
 
-/** Case-insensitive LIKE with % as wildcard (any position) */
+/** Case-insensitive LIKE with % as wildcard (any position); \% is a literal %, \\ a literal \, _ is not a wildcard */
 export function likeMatch(s: string, pat: string): bool {
 	const sn = s.length, pn = pat.length;
 	let si = 0, pi = 0, star = -1, mark = 0;
 	while (si < sn) {
-		if (pi < pn && pat.charCodeAt(pi) == 37) { star = pi++; mark = si; continue; }
-		if (pi < pn && pat.charCodeAt(pi) == lowerLike(s.charCodeAt(si))) { pi++; si++; continue; }
+		if (pi < pn) {
+			let pc = pat.charCodeAt(pi);
+			if (pc == 37) { star = pi++; mark = si; continue; }
+			/////////////////////////////// \% and \\: the next character is literal
+			const esc = pc == 92 && pi + 1 < pn;
+			if (esc) pc = pat.charCodeAt(pi + 1);
+			if (pc == lowerLike(s.charCodeAt(si))) { pi += esc ? 2 : 1; si++; continue; }
+		}
 		if (star >= 0) { pi = star + 1; si = ++mark; continue; }
 		return false;
 	}
@@ -409,9 +432,10 @@ export class Query {
 				const o = new Operand(O_LIT, a);
 				o.v.setNum(1);
 				f.args.push(o);
-			} else if (a.length >= 2 && a.startsWith('"') && a.endsWith('"')) {
+			} else if (a.length >= 2 && (a.charCodeAt(0) == 34 || a.charCodeAt(0) == 39) && quoteEnd(a, 0) == a.length - 1) {
+				/////////////////////////////// string "..." or '...' (with \ escapes and doubled quotes)
 				const o = new Operand(O_LIT, a);
-				o.v.setStr(a.substring(1, a.length - 1));
+				o.v.setStr(unquote(a, 0, a.length - 1));
 				f.args.push(o);
 			} else if (isNumberArg(a)) {
 				const o = new Operand(O_LIT, a);
@@ -598,9 +622,7 @@ export class Query {
 		}
 		if (t.is("NOT")) {
 			this.tp++;
-			const n = new Expr(X_NOT);
-			n.a = this.parseFactor();
-			return n;
+			return negate(this.parseFactor());
 		}
 		return this.parsePredicate();
 	}
@@ -635,7 +657,8 @@ export class Query {
 			const e = new Expr(X_LIKE);
 			e.l = l;
 			e.not = not;
-			e.pat = likeLower(p.s);
+			/////////////////////////////// pattern from the source text: \% (literal %) and \\ stay escaped
+			e.pat = likeLower(unquote(p.raw, 0, p.raw.length - 1, true));
 			return e;
 		}
 		if (k.is("IN")) {
@@ -669,9 +692,11 @@ export class Query {
 			if (this.tok().is("NOT")) { isNot = true; this.tp++; }
 			if (!this.tok().is("NULL")) fail("whereReqDataVar", "JS-004089", [this.tok().s]);
 			this.tp++;
-			const e = new Expr(isNot ? X_NE : X_EQ);
+			const e = new Expr(X_EQ);
 			e.l = l;
 			e.r = new Operand(O_LIT, "NULL");
+			e.isNull = true;
+			e.not = isNot;
 			return e;
 		}
 		if (k.t == T_EOF || k.t == T_RP || k.is("AND") || k.is("OR")) fail("whereDataRequest", "JS-004088");
@@ -740,7 +765,8 @@ export class Query {
 	private pickProbe(f: FromT, conj: Array<Expr>, L: i32): bool {
 		for (let i = 0; i < conj.length; i++) {
 			const e = conj[i];
-			if (e.op != X_EQ) continue;
+			/////////////////////////////// only col = value and col IS NULL (not negated: NOT pushed down, IS NOT NULL)
+			if (e.op != X_EQ || e.not) continue;
 			const l = e.l!, r = e.r!;
 			let col: Operand | null = null;
 			let other: Operand | null = null;

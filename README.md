@@ -186,6 +186,23 @@ Invalid queries throw an `Error` whose message starts with a code, e.g.
 Values are strings in double (or single) quotes or numbers. Comparisons follow JavaScript semantics
 (`"5" == 5`). Dates in `Y-m-d` format compare correctly as strings.
 
+`NULL` (a missing value) works as in SQL: a comparison with `NULL` is never true, also when negated, so
+`n <> 9`, `NOT (n = 9)` and `n NOT IN (9)` do not find the rows where `n` is `NULL`. Use `IS NULL` /
+`IS NOT NULL`: `n <> 9 OR n IS NULL`. An empty string `''` is a value, not `NULL`. In `CONCAT`, unlike SQL,
+`NULL` is an empty string (as in MySQL `CONCAT_WS`).
+
+Inside a string, as in MySQL, `\"`, `\'` and `\\` are a quote and a backslash, a doubled quote (`""` or `''`) is
+a quote, `\n`, `\r` and `\t` are a new line, a carriage return and a tab, and a backslash before any other
+character is removed. In `LIKE`, `%` is the wildcard and `\%` a literal `%`; unlike MySQL, `_` is not a
+wildcard, and `\\` is a literal backslash.
+
+```js
+$JDB.query({ command: 'select', select: 'title', from: 'book', where: 'title = "The \\"Lighthouse\\""' });
+$JDB.query({ command: 'select', select: 'title', from: 'book', where: 'title LIKE "%50\\%%"' });   // contains "50%"
+```
+
+In a JavaScript string the backslash itself is written `\\`.
+
 ## Performance
 
 Median times on Node 24, with `stats` off. The reference is the previous pure-JavaScript implementation of

@@ -2,6 +2,9 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+// A backslash (written this way to keep the data readable)
+const BS = String.fromCharCode(92);
+
 // Fixed test data (a small library).
 // Returns a new object every time: the original JavaScript version modifies the data it receives.
 export function testDbConfig() {
@@ -149,6 +152,37 @@ export function testDbConfig() {
 					{'IDloan':14, 'bookID':9,  'memID':2,  'dateFrom':'2026-11-03', 'dateTo':'2026-12-03', 'returned':'', 'fine':0},
 					{'IDloan':15, 'bookID':14, 'memID':6,  'dateFrom':'2026-11-10', 'dateTo':'2026-12-10', 'returned':'', 'fine':0},
 					{'IDloan':16, 'bookID':1,  'memID':8,  'dateFrom':'2026-11-14', 'dateTo':'2026-12-14', 'returned':'', 'fine':0},
+				]
+			},
+			// Edge cases: numbers in text, quotes, special characters, multiline text, NULL and empty values
+			// (a missing key is NULL). Not used by the queries on the other tables.
+			'edge': {
+				'column': {
+					'IDedge': {'type':'primary'},
+					'txt': {'type':'string'},
+					'num': {'type':'number'},
+					'n': {'type':'int'},
+					'd': {'type':'date'},
+				},
+				'data': [
+					{'IDedge':1,  'txt':'10',				'num':10,		'n':10,		'd':'2026-01-31'},
+					{'IDedge':2,  'txt':'9',				'num':9.5,		'n':-3,		'd':'2025-12-01'},
+					{'IDedge':3,  'txt':'010',				'num':0,		'n':0,		'd':''},
+					{'IDedge':4,  'txt':'',					'num':null,		'n':null,	'd':''},
+					{'IDedge':5,  							'num':0.1 + 0.2,	'n':2147483647},
+					{'IDedge':6,  'txt':'O\'Brien',			'num':-0.5,		'n':1},
+					{'IDedge':7,  'txt':'Say "hi"',			'num':0.0000001,	'n':2},
+					{'IDedge':8,  'txt':'50% off',			'num':50,		'n':3},
+					{'IDedge':9,  'txt':'under_score',		'num':1,		'n':4},
+					{'IDedge':10, 'txt':'Città àèìòù',		'num':2,		'n':5},
+					{'IDedge':11, 'txt':'UPPER',			'num':6,		'n':9},
+					{'IDedge':12, 'txt':'upper',			'num':7,		'n':9},
+					{'IDedge':13, 'txt':'line\nbreak',		'num':9,		'n':12},
+					{'IDedge':14, 'txt':'first line\r\nsecond "line"\n\tthird AND last',	'num':4,	'n':18},
+					{'IDedge':15, 'txt':'a AND b = "c" OR (d)',	'num':1,		'n':15},
+					{'IDedge':16, 'txt':'emoji 😀 ok',		'num':3,		'n':6},
+					{'IDedge':17, 'txt':'back' + BS + 'slash C:' + BS + 'temp',	'num':100,	'n':19},
+					{'IDedge':18, 'txt':'x "a,b" y',		'num':101,		'n':20},
 				]
 			},
 		}

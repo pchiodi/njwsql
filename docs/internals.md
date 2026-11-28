@@ -105,6 +105,14 @@ All covered by `npm test` (the `[fix]` cases):
 18. Aggregates without `groupBy` always give one row: with no matching row `COUNT` is `0` and `SUM`, `MIN`,
     `MAX` and the other columns are `null`, as in SQL. The reference returned no rows. With `groupBy` there are
     still no groups and no rows.
+19. `ORDER BY` on a column with `NULL` values: the comparison of `NULL` with a value was false both ways
+    (`NULL` was taken as `0` but not equal to it), so the sort put `NULL` in a position that depended on the
+    order of the rows. `NULL` is now the smallest value, as in MySQL: first with `ASC`, last with `DESC`, and
+    before the empty string (`cmpIdx` in `exec.ts`, used by the merge sort and by the top-K selection).
+20. Quotes inside strings: a string ended at the first quote of the same kind, so `"a \"b\""` was cut and threw
+    `JS-004083`; `bracketsBalanced` skipped only double-quoted strings (`txt = '(a'` threw `JS-004191`);
+    `CONCAT` accepted only double-quoted strings. `quoteEnd` and `unquote` in `lexer.ts` read every string,
+    with the escapes of MySQL (see Behaviour differences).
 
 ## Extensions
 
@@ -125,6 +133,21 @@ single-quoted strings, case-insensitive keywords, `COUNT(*)`, `MIN` / `MAX` of `
   so it receives the stored `Y-m-d` value; the reference applied both, and the function received the value
   already formatted. A format on a column that is not in the result (also a hidden one, used only by `order`
   or `where`) throws `JS-004060`.
+- Strings, as in MySQL: `\"`, `\'`, `\\`, `""`, `''`, `\n`, `\r`, `\t`; a backslash before another character is
+  removed (in the reference it was a plain character). `Tok.raw` keeps the source text of a string for
+  `LIKE`: there `unquote(…, like = true)` keeps `\%` and `\\` escaped, and `likeMatch` reads them as literal
+  characters. Unlike MySQL, `_` is not a wildcard, `\\` in `LIKE` is a backslash (MySQL needs `\\\\`), and
+  `LIKE` is always case-insensitive.
+- `NULL` in `where` and `ON`, as in SQL: a comparison with a `NULL` operand is false, also when negated
+  (`IS [NOT] NULL` excepted, `Expr.isNull`). The parser pushes `NOT` down to the comparisons with De Morgan
+  (`negate` in `query.ts`, `Expr.not`), so the third value "unknown" of SQL is never needed: with `NOT` above
+  them, comparisons with `NULL` stay false. A negated `=` is not used as an index probe. The reference used
+  the JavaScript semantics (`null != 9` true, `null` as `0` in `>` and `<`, as `''` in `LIKE`).
+- `CONCAT` takes `NULL` as an empty string (in SQL the result is `NULL`; like MySQL `CONCAT_WS`). Numbers use the
+  JavaScript form (`1e-7`, MySQL `0.0000001`). A text compared with a number is converted with the JavaScript
+  rules (`"50% off" > 9` is false, `NaN`; MySQL reads `50`).
+- `value IN column` splits the value on commas only, with trim (`splitCommas`): it is data, not SQL, so quotes
+  are plain characters. Unlike `FIND_IN_SET`, the items are trimmed.
 - Only the columns declared in `column` are read. Missing keys become `null`.
 - Storage format: `{db: {table: {column, data}}}` under the key `njwsqlService-<name>`. As in the reference,
   it is written only after insert, update and delete.

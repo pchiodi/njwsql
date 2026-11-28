@@ -14,13 +14,13 @@
 import { Val, K_NULL, K_NUM, K_STR, isStringy, looseEq, jsGt, jsLt, jsGe, jsLe, toStr } from "./value";
 import { Table } from "./table";
 import { out } from "./io";
-import { splitTopCommas } from "./lexer";
+import { splitCommas } from "./lexer";
 import { perf, isDbg, P_ROWS_REQUEST, P_RESULT_ORDER, P_RESULT_LIMIT } from "./debug";
 import {
 	Query, Expr, Operand, Slot, Func,
 	S_COL, S_FUNC, 
 	O_LIT, O_COL, O_FUNC, O_LIST,
-	X_AND, X_OR, X_NOT, X_EQ, X_NE, X_GT, X_GE, X_LT, X_LE, X_LIKE, X_IN,
+	X_AND, X_OR, X_EQ, X_NE, X_GT, X_GE, X_LT, X_LE, X_LIKE, X_IN,
 	F_CONCAT, F_COUNT, F_MAX, F_MIN, F_SUM, J_LEFT, 
 	likeMatch
 } from "./query";
@@ -87,13 +87,15 @@ function evalExpr(e: Expr): bool {
 	switch (e.op) {
 		case X_AND: return evalExpr(e.a!) && evalExpr(e.b!);
 		case X_OR: return evalExpr(e.a!) || evalExpr(e.b!);
-		case X_NOT: return !evalExpr(e.a!);
+		/////////////////////////////// a comparison with NULL is false, also when negated (as in SQL)
 		case X_LIKE: {
 			evalOp(e.l!, A);
+			if (A.k == K_NULL) return false;
 			return likeMatch(toStr(A), e.pat) != e.not;
 		}
 		case X_IN: {
 			evalOp(e.l!, A);
+			if (A.k == K_NULL) return false;
 			const r = e.r!;
 			let found = false;
 			if (r.k == O_LIST) {
@@ -101,7 +103,8 @@ function evalExpr(e: Expr): bool {
 				for (let i = 0; i < list.length; i++) if (looseEq(A, unchecked(list[i]))) { found = true; break; }
 			} else {
 				evalOp(r, B);
-				const parts = splitTopCommas(toStr(B));
+				if (B.k == K_NULL) return false;
+				const parts = splitCommas(toStr(B));
 				for (let i = 0; i < parts.length; i++) {
 					C.setStr(parts[i]);
 					if (looseEq(A, C)) { found = true; break; }
@@ -112,16 +115,20 @@ function evalExpr(e: Expr): bool {
 		default: break;
 	}
 	evalOp(e.l!, A);
+	/////////////////////////////// IS [NOT] NULL
+	if (e.isNull) return (A.k == K_NULL) != e.not;
 	evalOp(e.r!, B);
+	if (A.k == K_NULL || B.k == K_NULL) return false;
+	let res = false;
 	switch (e.op) {
-		case X_EQ: return looseEq(A, B);
-		case X_NE: return !looseEq(A, B);
-		case X_GT: return jsGt(A, B);
-		case X_GE: return jsGe(A, B);
-		case X_LT: return jsLt(A, B);
-		case X_LE: return jsLe(A, B);
+		case X_EQ: res = looseEq(A, B); break;
+		case X_NE: res = !looseEq(A, B); break;
+		case X_GT: res = jsGt(A, B); break;
+		case X_GE: res = jsGe(A, B); break;
+		case X_LT: res = jsLt(A, B); break;
+		case X_LE: res = jsLe(A, B); break;
 	}
-	return false;
+	return res != e.not;
 }
 
 @inline function allTrue(list: Array<Expr>): bool {
@@ -388,9 +395,14 @@ function cmpIdx(i: i32, j: i32): i32 {
 	for (let k = 0; k < NK; k++) {
 		const ka = unchecked(SK[pi + k]), kb = unchecked(SK[pj + k]);
 		const both = isStringy(ka) && isStringy(kb);
+		/////////////////////////////// NULL is the smallest value (first with ASC, last with DESC), as in MySQL
+		if (ka == K_NULL || kb == K_NULL) {
+			if (ka == kb) continue;
+			const nullCmp: i32 = ka == K_NULL ? -1 : 1;
+			return unchecked(SD[k]) ? -nullCmp : nullCmp;
+		}
 		let eq: bool;
-		if (ka == K_NULL || kb == K_NULL) eq = ka == kb;
-		else if (both) eq = unchecked(SS[pi + k]) == unchecked(SS[pj + k]);
+		if (both) eq = unchecked(SS[pi + k]) == unchecked(SS[pj + k]);
 		else eq = unchecked(SN[pi + k]) == unchecked(SN[pj + k]);
 		if (eq) continue;
 		if (unchecked(SD[k])) {

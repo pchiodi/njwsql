@@ -12,6 +12,11 @@ import { testDbConfig } from './data.mjs';
 
 const DATA = testDbConfig().db;
 const rows = (t) => DATA[t].data;
+const ids = (list) => list.map(IDedge => ({ IDedge }));
+const edgeIds = (f) => ids(rows('edge').filter(f).map(r => r.IDedge));
+const edge = (where) => ({ command: 'select', select: 'IDedge', from: 'edge', where, order: 'IDedge' });
+// ~ stands for a backslash: the cases are easier to read than with '\\\\'
+const bs = (s) => s.replace(/~/g, String.fromCharCode(92));
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 // Fixed bugs checked on the initial data (before the changes of SAME)
@@ -144,6 +149,44 @@ export const FIXED = [
 		[{ mx: 0, mn: 0 }]],
 	['column containing a function name (COUNTRY)', { command: 'select', select: 'country', from: 'author', where: 'IDaut = 1' },
 		[{ country: 'Italy' }]],
+	/////////////////////////////// ORDER BY with NULL: NULL is the smallest value, as in MySQL (an inconsistent position before)
+	['ORDER BY a number with NULL: NULL first with ASC', { command: 'select', select: 'IDedge', from: 'edge', order: 'num, IDedge' },
+		ids([4, 6, 3, 7, 5, 9, 15, 10, 16, 14, 11, 12, 13, 2, 1, 8, 17, 18])],
+	['ORDER BY a number with NULL: NULL last with DESC', { command: 'select', select: 'IDedge', from: 'edge', order: 'num DESC, IDedge' },
+		ids([18, 17, 8, 1, 2, 13, 12, 11, 14, 16, 10, 9, 15, 5, 7, 3, 6, 4])],
+	['ORDER BY with NULL and LIMIT (top-K selection)', { command: 'select', select: 'IDedge', from: 'edge', order: 'n, IDedge', limit: 3 },
+		ids([4, 2, 3])],
+	['ORDER BY a text with NULL: NULL before the empty string', { command: 'select', select: 'IDedge', from: 'edge', where: 'IDedge IN (1, 4, 5)', order: 'txt, IDedge' },
+		ids([5, 4, 1])],
+	/////////////////////////////// Quotes and backslash in strings, as in MySQL (~ = backslash, see bs()). Before \ was a plain character
+	['escaped double quotes inside "..." (JS-004083 before)', edge(bs('txt = "a AND b = ~"c~" OR (d)"')), ids([15])],
+	['doubled double quotes inside "..."', edge('txt = "Say ""hi"""'), ids([7])],
+	['escaped quote inside \'...\'', edge(bs('txt = \'O~\'Brien\'')), ids([6])],
+	['doubled quote inside \'...\'', edge('txt = \'O\'\'Brien\''), ids([6])],
+	['bracket inside single quotes (JS-004191 before)', edge('txt = \'(d\' OR txt = \'a AND b = "c" OR (d)\''), ids([15])],
+	['double backslash is a backslash', edge(bs('txt = "back~~slash C:~~temp"')), ids([17])],
+	['single backslash before a character is removed', edge(bs('txt = "~O\'Brien"')), ids([6])],
+	['\\n \\r \\t in a string', edge(bs('txt = "first line~r~nsecond ~"line~"~n~tthird AND last"')), ids([14])],
+	['LIKE: \\% is a literal %', edge(bs('txt LIKE "%~%%"')), ids([8])],
+	['LIKE: \\% at the end is not a wildcard', edge(bs('txt LIKE "50~%"')), []],
+	['LIKE: _ is not a wildcard', edge('txt LIKE "%_%"'), ids([9])],
+	['LIKE: \\_ is a _', edge(bs('txt LIKE "%~_%"')), ids([9])],
+	['LIKE: double backslash is a literal backslash', edge(bs('txt LIKE "back~~%"')), ids([17])],
+	['IN list with escaped quotes', edge(bs('txt IN ("Say ~"hi~"", \'O~\'Brien\')')), ids([6, 7])],
+	['value IN column: the data is split on commas only, quotes are plain characters', edge('\'b" y\' IN txt'), ids([18])],
+	/////////////////////////////// NULL in comparisons, as in SQL: never true, also when negated (row 4: n and num NULL, row 5: txt NULL)
+	['NULL with <> (included before)', edge('n <> 9'), edgeIds(r => r.n !== null && r.n !== 9)],
+	['NULL with NOT (=)', edge('NOT (n = 9)'), edgeIds(r => r.n !== null && r.n !== 9)],
+	['NULL with NOT IN', edge('n NOT IN (9)'), edgeIds(r => r.n !== null && r.n !== 9)],
+	['NULL with > (taken as 0 before)', edge('n > -5'), edgeIds(r => r.n !== null)],
+	['NULL with <=', edge('num <= 0'), ids([3, 6])],
+	['NULL with LIKE "%" (taken as "" before)', edge('txt LIKE "%"'), edgeIds(r => r.txt !== undefined)],
+	['NULL with NOT LIKE', edge('txt NOT LIKE "x%"'), edgeIds(r => r.txt !== undefined && r.IDedge !== 18)],
+	['NOT of OR: De Morgan', edge('NOT (n > 5 OR num < 1)'), ids([2, 8, 9, 10])],
+	['IS NULL and NOT (IS NULL)', edge('n IS NULL OR NOT (txt IS NULL) AND txt = ""'), ids([4])],
+	['NOT (IS NULL)', edge('NOT (n IS NULL)'), edgeIds(r => r.n !== null)],
+	['CONCAT with single quotes (JS-004061 before) and escaped quotes', { command: 'select', select: bs('CONCAT(txt, \'-\', n, " ~", ") AS c'), from: 'edge', where: 'IDedge = 1' },
+		[{ c: '10-10 ", ' }]],
 ];
 
 /////////////////////////////////////////////////////////////////////////////////////////////
