@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { ROOT, createDb, testDbConfig, normalize, queryData } from './env.mjs';
-import { EARLY, SAME, FIXED, ERRORS } from './cases.mjs';
+import { EARLY, SAME, FIXED, ERRORS, WRITE } from './cases.mjs';
 
 const verbose = process.argv.includes('--verbose');
 const update = process.argv.includes('--update');
@@ -55,8 +55,21 @@ for (const [name, q, map] of SAME) {
 FIXED.forEach(fixed);
 
 /////////////////////////////////////////////////////////////////////////////////////////////
-// Error codes: every case of ERRORS on a new database
+// insert and update: every case of WRITE on a new database, step by step
 const errorCode = (e) => String(e && e.message).split(' ')[0];
+for (const [name, steps, want] of WRITE) {
+	const d = createDb();
+	d.set(testDbConfig());
+	const got = steps.map(q => {
+		try { return normalize(queryData(d.query(structuredClone(q)))); }
+		catch (e) { return { error: errorCode(e) }; }
+	});
+	try { assert.deepEqual(got, normalize(want)); ok('[write] ' + name); }
+	catch { ko('[write] ' + name, { steps, expected: want, actual: got }); }
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Error codes: every case of ERRORS on a new database
 for (const [name, c, code] of ERRORS) {
 	const d = createDb();
 	d.set(testDbConfig());
@@ -78,7 +91,7 @@ check('every error code is tested', () => {
 	]);
 	const tested = new Set([
 		...ERRORS.map(e => e[2]),
-		...JSON.stringify([expected, EARLY, FIXED]).match(/JS-\d{6}/g),
+		...JSON.stringify([expected, EARLY, FIXED, WRITE]).match(/JS-\d{6}/g),
 	]);
 	const missing = [...thrown].filter(c => !tested.has(c)).sort();
 	assert.deepEqual(missing, [], 'codes without a test: ' + missing.join(', '));
@@ -162,9 +175,9 @@ check('stats: one measure per call, passed to the debug function', () => {
 	const d = createDb();
 	d.set({ ...testDbConfig(), debug: (e) => logs.push(normalize(e)), stats: true });
 	d.query(selectQuery);
-	d.query({ command: 'update', from: 'genre', data: { IDgen: 0, name: 'New', desc: '', css: '' } });
+	d.query({ command: 'insert', from: 'genre', data: { name: 'New', desc: '', css: '' } });
 	d.export({ from: 'genre' });
-	assert.deepEqual(logs.map(e => e.type + ' ' + e.func), ['stats set', 'stats select', 'stats update', 'stats export']);
+	assert.deepEqual(logs.map(e => e.type + ' ' + e.func), ['stats set', 'stats select', 'stats insert', 'stats export']);
 	const sel = logs[1];
 	assert.deepEqual(sel.info, selectQuery);
 	assert.ok(typeof sel.time === 'number' && sel.time >= 0);

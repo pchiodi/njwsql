@@ -240,9 +240,17 @@ examplesGui.prototype.evQuery = function( ind ){
 		}
 		infoHtml = 'Command SELECT ROW';
 
+	} else if( result['command']=='insert' ){
+		///////////////////////////////
+		table = result.inserted.map( id => { return {'ID': id}; } );
+		infoHtml = 'Command INSERT';
+
 	} else if( result['command']=='update' ){
 		///////////////////////////////
-		table = result.updated.map( id => { return {'ID': id}; } );
+		table = [];
+		for( let t in result.updated ){
+			table = [...table, ...result.updated[t].map( id => { return {'ID': id, 'table': t}; } )];
+		}
 		infoHtml = 'Command UPDATE';
 
 	} else if( result['command']=='delete' ){

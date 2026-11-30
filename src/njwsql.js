@@ -45,6 +45,7 @@ var njwsqlService = function(){
 						'command': {
 									'select': 	{'func': 'commandSelect', 		'required': ['select', 'from']},
 									'selectrow':{'func': 'commandSelectRow', 	'required': ['select', 'from']},
+									'insert': 	{'func': 'commandInsert', 		'required': ['from', 'data']},
 									'update': 	{'func': 'commandUpdate', 		'required': ['from', 'data']},
 									'delete': 	{'func': 'commandDelete', 		'required': ['from']}
 						}
@@ -117,6 +118,12 @@ var njwsqlService = function(){
 									'JS-004013': 'Missing parameter "#0#" required by command "#1#"!',
 									'JS-004030': 'Column "#0#" not found in table "#1#"!',
 									'JS-004031': 'The primary key of table "#0#" is required to run the query!',
+									'JS-004032': 'Primary key "#0#" is 0 or empty: use the insert command to add a row!',
+									'JS-004033': 'Primary key "#0#" in data cannot be used together with WHERE!',
+									'JS-004034': 'Primary key "#0#" in data cannot be used with more than one table: use WHERE!',
+									'JS-004035': 'Duplicate primary key "#0#" in table "#1#"!',
+									'JS-004036': 'ORDER and LIMIT cannot be used to update more than one table!',
+									'JS-004037': 'Update of more than one table: data must be grouped by table ({ table: { column: value } })!',
 									'JS-004050': 'FROM clause not found!',
 									'JS-004051': 'Too many tables selected: #0# (limit #1#)!',
 									'JS-004053': 'Table "#0#" not found!',
@@ -505,14 +512,140 @@ njwsqlService.prototype.commandSelectRow = function( query, limit='1' ){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
-njwsqlService.prototype.commandUpdate = function( query ){
+/**
+ * Inserts one row (data: object) or more rows (data: array of objects) in one table.
+ * A primary key 0, empty or missing is automatic; an explicit key is used if it is free.
+ * All the rows are checked before writing: an error writes nothing.
+ * @param {Object} query
+ * @return {Object} {command: 'insert', inserted: [ids]}
+*/
+njwsqlService.prototype.commandInsert = function( query ){
 	///////////////////////////////
 	const tableName = this.wasmCall( 'run', ['from', String(query.from), 1] )[0];
 	const cfg = this.DB[tableName].cfg;
+	const list = Array.isArray(query.data) ? query.data : [query.data];
+	const rows = [];
+	/////////////////////////////// Values of every row, checked before writing
+	for( let i=0, ti=list.length; i<ti; i++ ){
+		///////////////////////////////
+		const check = this.dataRowCheck( tableName, list[i] );
+		if( check.primary!==false ){
+			const id = this.dataPrimaryValue( tableName, check.primary );
+			if( id>0 ){
+				check.pairs.push([ check.primary.key, id ]);
+			}
+		}
+		rows.push( check.pairs );
+		///////////////////////////////
+	}
+	///////////////////////////////
+	const result = this.wasmCall( 'run', ['insert', String(query.from), rows] );
+	///////////////////////////////
+	cfg.primaryMax = result.pm;
+	this.DB[tableName].rows = result.n;
+	///////////////////////////////
+	this.storageUpdate();
+	///////////////////////////////
+	return {'command':'insert', 'inserted': result.ids};
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Updates the rows found by where (all the rows without where), also on more tables with joins.
+ * One table: data = {column: value}; a primary key in data (without where) selects that row.
+ * More tables: data = {table: {column: value}}, grouped by table.
+ * @param {Object} query
+ * @return {Object} {command: 'update', updated: {table: [ids]}}
+*/
+njwsqlService.prototype.commandUpdate = function( query ){
+	///////////////////////////////
+	const tables = this.wasmCall( 'run', ['from', String(query.from), this._cfg.from.max] );
+	let where = this.queryStr( query.where );
 	const data = [];
+	///////////////////////////////
+	if( tables.length==1 ){
+		/////////////////////////////// One table: data = {column: value}
+		const tableName = tables[0];
+		const check = this.dataRowCheck( tableName, query.data );
+		///////////////////////////////
+		if( check.primary!==false ){
+			///////////////////////////////
+			const id = this.dataPrimaryValue( tableName, check.primary );
+			if( id==0 ){
+				/////////////////////////////// Primary key "#0#" is 0 or empty: use the insert command to add a row!
+				this.throwError('commandUpdate', 'JS-004032', [check.primary.key]);
+			}
+			if( where!==null ){
+				/////////////////////////////// Primary key "#0#" in data cannot be used together with WHERE!
+				this.throwError('commandUpdate', 'JS-004033', [check.primary.key]);
+			}
+			/////////////////////////////// Shortcut: the primary key in data becomes the where
+			where = check.primary.key + ' = ' + id;
+			///////////////////////////////
+		}
+		data.push([ tableName, check.pairs ]);
+		///////////////////////////////
+	} else {
+		/////////////////////////////// More tables: data = {table: {column: value}}
+		if( this.isObject(query.data)===false ){
+			/////////////////////////////// Update of more than one table: data must be grouped by table ({ table: { column: value } })!
+			this.throwError('commandUpdate', 'JS-004037');
+		}
+		for( let tableName in query.data ){
+			///////////////////////////////
+			if( this.isObject(query.data[tableName])===false ){
+				/////////////////////////////// Update of more than one table: data must be grouped by table ({ table: { column: value } })!
+				this.throwError('commandUpdate', 'JS-004037');
+			}
+			if( tables.includes(tableName)===false ){
+				/////////////////////////////// Table "#0#" not found!
+				this.throwError('commandUpdate', 'JS-004053', [tableName]);
+			}
+			///////////////////////////////
+			const check = this.dataRowCheck( tableName, query.data[tableName] );
+			if( check.primary!==false ){
+				/////////////////////////////// Primary key "#0#" in data cannot be used with more than one table: use WHERE!
+				this.throwError('commandUpdate', 'JS-004034', [tableName + '.' + check.primary.key]);
+			}
+			data.push([ tableName, check.pairs ]);
+			///////////////////////////////
+		}
+	}
+	///////////////////////////////
+	const result = this.wasmCall( 'run', [
+											'update',
+											String(query.from),
+											where,
+											this.queryStr( query.order ),
+											this.queryStr( query.limit ),
+											data,
+	]);
+	///////////////////////////////
+	this.storageUpdate();
+	///////////////////////////////
+	return {'command':'update', 'updated': result.upd};
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Checks one row of data for a table: the values are converted by column type.
+ * The primary key is returned apart, without checks (see dataPrimaryValue).
+ * @param {String} tableName
+ * @param {Object} row
+ * @return {Object} {pairs: [[column, value], ...], primary: {key, value} or false}
+*/
+njwsqlService.prototype.dataRowCheck = function( tableName, row ){
+	///////////////////////////////
+	const cfg = this.DB[tableName].cfg;
+	const pairs = [];
 	let primary = false;
-	/////////////////////////////// Values to write in the table
-	for( let key in query.data ){
+	///////////////////////////////
+	if( this.isObject(row)===false ){
+		/////////////////////////////// Type "#0#" of key "#1#" is not valid (valid types: "#2#")!
+		this.throwError('data', 'JS-004011', [Array.isArray(row) ? 'array' : typeof row, 'data', 'object']);
+	}
+	///////////////////////////////
+	for( let key in row ){
 		///////////////////////////////
 		const col = cfg.column[key];
 		///////////////////////////////
@@ -522,27 +655,49 @@ njwsqlService.prototype.commandUpdate = function( query ){
 		}
 		///////////////////////////////
 		if( col.type=='primary' ){
-			primary = true;
-			data.push([ key, query.data[key] ]);
+			primary = {'key': key, 'value': row[key]};
 		} else {
-			data.push([ key, this.checkColValue( tableName, key, col, query.data[key] ) ]);
+			pairs.push([ key, this.checkColValue( tableName, key, col, row[key] ) ]);
 		}
 		///////////////////////////////
 	}
 	///////////////////////////////
-	if( primary===false ){
-		/////////////////////////////// The primary key of table "#0#" is required to run the query!
-		this.throwError('data', 'JS-004031', [tableName]);
+	return {'pairs': pairs, 'primary': primary};
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Value of a primary key in data: 0 if it is 0, empty or missing, otherwise a positive integer.
+ * @param {String} tableName
+ * @param {Object} primary {key, value}
+ * @return {Number}
+*/
+njwsqlService.prototype.dataPrimaryValue = function( tableName, primary ){
+	///////////////////////////////
+	const value = primary.value;
+	///////////////////////////////
+	if( value===undefined || value===null || value==='' || Number(value)===0 ){
+		return 0;
 	}
 	///////////////////////////////
-	const result = this.wasmCall( 'run', ['update', String(query.from), data] );
+	const id = Number(value);
+	if( Number.isInteger(id)===false || id<0 ){
+		/////////////////////////////// Value "#0#" is not an integer in column "#1#.#2#"!
+		this.throwError('checkColInt', 'JS-004122', [value, tableName, primary.key]);
+	}
 	///////////////////////////////
-	cfg.primaryMax = result.pm;
-	this.DB[tableName].rows = result.n;
+	return id;
 	///////////////////////////////
-	this.storageUpdate();
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * True for a plain object (not null, not an array).
+ * @param {Mixed} v
+ * @return {Boolean}
+*/
+njwsqlService.prototype.isObject = function( v ){
 	///////////////////////////////
-	return {'command':'update', 'updated': result.ids};
+	return v!==null && typeof v==='object' && Array.isArray(v)===false;
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////

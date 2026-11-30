@@ -139,14 +139,33 @@ the current data back.
 |---|---|---|---|
 | `select` | `select`, `from` | `where`, `groupBy`, `having`, `order`, `limit`, `format` | `{ command: 'select', rows: [rows] }`: an array of row objects |
 | `selectrow` | `select`, `from` | `where`, `groupBy`, `having`, `order`, `format` | `{ command: 'selectrow', row }`: the first row, or `false` |
-| `update` | `from`, `data` | | `{ command: 'update', updated: [id] }`: the ID of the updated row. With a primary key of `0` (or empty) it inserts a new row and returns `[newId]` |
+| `insert` | `from`, `data` | | `{ command: 'insert', inserted: [ids] }`: the IDs of the new rows |
+| `update` | `from`, `data` | `where`, `order`, `limit` | `{ command: 'update', updated: { table: [ids] } }`: the IDs of the updated rows |
 | `delete` | `from` | `where`, `order`, `limit` | `{ command: 'delete', deleted: { table: [ids] } }` |
 
 ```js
-$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 17.5 } });            // update: updated [3]
-$JDB.query({ command: 'update', from: 'book', data: { IDbook: 0, title: 'New', year: 2026 } }); // insert: updated [newId]
+// insert: one row (an object) or more rows (an array), in one table
+$JDB.query({ command: 'insert', from: 'book', data: { title: 'New', year: 2026 } });             // inserted: [16]
+$JDB.query({ command: 'insert', from: 'book', data: [{ title: 'A' }, { title: 'B' }] });          // inserted: [17, 18]
+
+// update: the rows found by where (all the rows without where)
+$JDB.query({ command: 'update', from: 'loan', where: 'returned = ""', data: { fine: 5 } });        // updated: { loan: [12, 13] }
+// a primary key in data, without where, updates that row
+$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 17.5 } });              // updated: { book: [3] }
+// more tables with a join: data grouped by table
+$JDB.query({ command: 'update', from: 'loan, book', where: 'loan.bookID = book.IDbook AND loan.returned = ""',
+	data: { loan: { fine: 5 }, book: { price: 10 } } });
+
 $JDB.query({ command: 'delete', from: 'loan', where: 'returned = ""', limit: 10 });
 ```
+
+- **insert**: a primary key `0`, empty or missing is automatic; an explicit key is used if it is free
+  (`JS-004035` if it exists). Columns that are not given are empty.
+- **update**: the primary key cannot be changed. In `data` it is a shortcut for `where` (`IDbook: 3` =
+  `where: 'IDbook = 3'`): not together with `where` (`JS-004033`), not `0` (`JS-004032`: use `insert`).
+  With more tables `data` is grouped by table, `order` and `limit` cannot be used, a row found more than once
+  by the join is written once and the `NULL` side of a `LEFT JOIN` is not written.
+- All the values are checked before writing: an error writes nothing.
 
 ### Formatting the result: `format`
 

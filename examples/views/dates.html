@@ -149,13 +149,13 @@
 						Writing dates
 					</h2>
 					<p>
-						In <code>update</code> a date can be a <code>Y-m-d</code> string, a <code>Date</code> object or a string
+						In <code>insert</code> and <code>update</code> a date can be a <code>Y-m-d</code> string, a <code>Date</code> object or a string
 						in the <code>formatDate</code> format. The engine checks it (no 31 February) and stores it as
 						<code>Y-m-d</code>.
 					</p>
 					<textarea class="code">
-						$JDB.query({ command: 'update', from: 'member', data: {
-							IDmem: 0, name: 'Ada', surname: 'Rinaldi',
+						$JDB.query({ command: 'insert', from: 'member', data: {
+							name: 'Ada', surname: 'Rinaldi',
 							birthDate: '15/03/1990',                     // the formatDate format
 							registered: new Date(2026, 10, 24, 9, 30)    // a Date object
 						} });

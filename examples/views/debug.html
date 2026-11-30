@@ -263,7 +263,7 @@
 											db: { genre: { column: { IDgen: {type: 'primary'}, name: {type: 'string'} }, data: [ {IDgen: 1, name: 'Fantasy'} ] } }
 										});
 										db.query({ command: 'select', select: 'name', from: 'genre' });
-										db.query({ command: 'update', from: 'genre', data: { IDgen: 0, name: 'Horror' } });
+										db.query({ command: 'insert', from: 'genre', data: { name: 'Horror' } });
 										db.export({ from: 'genre' });
 										db.debugTable();
 										db.reset({ db: {} });

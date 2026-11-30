@@ -53,9 +53,9 @@ export function normalize(v) {
 	return JSON.parse(JSON.stringify(v, (k, x) => (Object.prototype.toString.call(x) === '[object Set]' ? Array.from(x) : x)) ?? 'null');
 }
 
-/** The data of a query() result: { command, rows | row | updated | deleted } -> rows / row / ids / {table: ids} */
+/** The data of a query() result: { command, rows | row | inserted | updated | deleted } -> rows / row / ids / {table: ids} */
 export function queryData(result) {
-	const key = { select: 'rows', selectrow: 'row', update: 'updated', delete: 'deleted' }[result && result.command];
+	const key = { select: 'rows', selectrow: 'row', insert: 'inserted', update: 'updated', delete: 'deleted' }[result && result.command];
 	if (!key) throw new Error('unexpected query() result: ' + JSON.stringify(result));
 	return result[key];
 }

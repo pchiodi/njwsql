@@ -38,9 +38,10 @@ exported function with its length, and reads the JSON answer from the output buf
 | Export | Input | Output |
 |---|---|---|
 | `tableSet` | `["name", [["col","type"],…], rowCount, [{row},…]]` | `{rows, pm}` |
-| `run` | `["select", select, from, where, groupBy, order, limit]` | `{cols, all, fmt, types, stats?, rows: [[…],…]}` |
+| `run` | `["select", select, from, where, groupBy, having, order, limit]` | `{cols, all, fmt, types, stats?, rows: [[…],…]}` |
 | `run` | `["delete", from, where, order, limit]` | `{del: {table: [ids]}, n}` |
-| `run` | `["update", from, [["col", value],…]]` | `{ids, n, pm}` |
+| `run` | `["insert", from, [[["col", value],…],…]]` | `{ids, n, pm}` |
+| `run` | `["update", from, where, order, limit, [["table", [["col", value],…]],…]]` | `{upd: {table: [ids]}}` |
 | `run` | `["from", from, limit]` | `["table",…]` |
 | `exportTable` | `"name"` | `{pm, data: [{row},…]}` |
 
@@ -64,6 +65,11 @@ runs when the wrapper calls `__collect()`, which it does after a call has grown 
   filters (`col = value`) look up a hash index. The index is built on first use (on the second use for
   constant filters) and dropped by insert, update and delete. It is consistent with JavaScript loose
   equality (`5 == "5"`).
+- **Writes**: `insert` (`runInsert`) checks every key before writing the first row, so an error writes
+  nothing; the existing keys are read only when an explicit key has to be checked. `update` (`runUpdate`)
+  runs like a select (`execute`, also with joins), collects the rows of every table of `data` (each row once,
+  not the `NULL` side of a `LEFT JOIN`), then writes them. The wrapper turns a primary key in `data` into the
+  `where` and always sends `data` grouped by table. Indexes of the changed tables are invalidated once per call.
 - **Streaming aggregation**: `GROUP BY` aggregates rows while scanning instead of materializing them.
 - **HAVING**: its conditions (`Query.havingConj`, parsed like `WHERE`) are evaluated on the groups after the
   aggregation (or on the rows, without `groupBy`), before `ORDER` and `LIMIT`. `WHERE` runs before the groups,

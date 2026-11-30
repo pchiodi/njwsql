@@ -240,52 +240,52 @@
 	],
 	"CONCAT": [
 		{
-			"country": "Italy",
-			"full": "Ettore Bramante"
+			"full": "Ettore Bramante",
+			"country": "Italy"
 		},
 		{
-			"country": "Spain",
-			"full": "Inés Calvarro"
+			"full": "Inés Calvarro",
+			"country": "Spain"
 		},
 		{
-			"country": "United Kingdom",
-			"full": "Margot Ellery"
+			"full": "Margot Ellery",
+			"country": "United Kingdom"
 		},
 		{
-			"country": "Italy",
-			"full": "Nadia Ferrolli"
+			"full": "Nadia Ferrolli",
+			"country": "Italy"
 		},
 		{
-			"country": "France",
-			"full": "Claire Fontanel"
+			"full": "Claire Fontanel",
+			"country": "France"
 		},
 		{
-			"country": "Sweden",
-			"full": "Tobias Hallgren"
+			"full": "Tobias Hallgren",
+			"country": "Sweden"
 		},
 		{
-			"country": "Czech Republic",
-			"full": "Pavel Hrubý"
+			"full": "Pavel Hrubý",
+			"country": "Czech Republic"
 		},
 		{
-			"country": "Italy",
-			"full": "Livia Marconetti"
+			"full": "Livia Marconetti",
+			"country": "Italy"
 		},
 		{
-			"country": "Nigeria",
-			"full": "Amara Okonkwe"
+			"full": "Amara Okonkwe",
+			"country": "Nigeria"
 		},
 		{
-			"country": "United States",
-			"full": "Samuel Ortwin"
+			"full": "Samuel Ortwin",
+			"country": "United States"
 		},
 		{
-			"country": "Japan",
-			"full": "Hiroshi Tanabe"
+			"full": "Hiroshi Tanabe",
+			"country": "Japan"
 		},
 		{
-			"country": "Italy",
-			"full": "Duccio Valsecchi"
+			"full": "Duccio Valsecchi",
+			"country": "Italy"
 		}
 	],
 	"COUNT + group by": [
@@ -841,12 +841,14 @@
 	"error: brackets": {
 		"error": "JS-004191"
 	},
-	"error: too many tables in update": {
+	"error: too many tables in insert": {
 		"error": "JS-004051"
 	},
-	"update": [
-		2
-	],
+	"update": {
+		"book": [
+			2
+		]
+	},
 	"check update": [
 		{
 			"IDbook": 2,
@@ -854,9 +856,11 @@
 			"price": 17.5
 		}
 	],
-	"update date (normalized)": [
-		3
-	],
+	"update date (normalized)": {
+		"member": [
+			3
+		]
+	},
 	"check update date": [
 		{
 			"IDmem": 3,
@@ -888,9 +892,6 @@
 	],
 	"error: update with an invalid integer": {
 		"error": "JS-004122"
-	},
-	"error: update without primary key": {
-		"error": "JS-004031"
 	},
 	"delete with where": {
 		"loan": [

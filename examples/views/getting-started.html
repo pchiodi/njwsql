@@ -230,8 +230,12 @@
 							<td><code>{ command: 'selectrow', row }</code>: the first row, or <code>false</code></td>
 						</tr>
 						<tr>
+							<td><code>insert</code></td>
+							<td><code>{ command: 'insert', inserted: [ids] }</code>: the IDs of the new rows</td>
+						</tr>
+						<tr>
 							<td><code>update</code></td>
-							<td><code>{ command: 'update', updated: [id] }</code>: the ID of the updated row. With a primary key of <code>0</code> it inserts a new row and <code>updated</code> is <code>[newId]</code></td>
+							<td><code>{ command: 'update', updated: { table: [ids] } }</code>: the IDs of the updated rows, for each table</td>
 						</tr>
 						<tr>
 							<td><code>delete</code></td>

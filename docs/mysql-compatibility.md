@@ -19,10 +19,9 @@ part of the tests of the build (`npm test`).
 | MySQL | Status | NJWsql |
 |---|---|---|
 | `SELECT` | ✅ | `command: 'select'`. `selectrow` returns the first row only, or `false` |
-| `INSERT` | ✳️ | `command: 'update'` with the primary key `0` or empty: one row at a time |
-| `INSERT` of several rows | 🗓 | |
-| `UPDATE … WHERE id = …` | ✳️ | `command: 'update'` with the primary key in `data`: one row at a time. A key that does not exist updates nothing |
-| `UPDATE … SET … WHERE …` (any condition, several rows) | 🗓 | |
+| `INSERT`, also of several rows | ✅ | `command: 'insert'`, `data` an object or an array of objects. All or nothing: an error writes no row |
+| `UPDATE … SET … WHERE … ORDER BY … LIMIT` | ✅ | `command: 'update'`, `data` the values to write. A primary key in `data` is a shortcut for `where` |
+| `UPDATE a JOIN b … SET a.x = …, b.y = …` (several tables) | ✳️ | `data` grouped by table: `{ a: { x: … }, b: { y: … } }` |
 | `INSERT … ON DUPLICATE KEY UPDATE`, `REPLACE` | 🗓 | |
 | `DELETE … WHERE … ORDER BY … LIMIT` | ✅ | `command: 'delete'`, one table. Returns the deleted IDs |
 | `DELETE` on several tables | ❌ | one `delete` for each table |

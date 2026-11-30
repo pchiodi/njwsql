@@ -270,17 +270,47 @@
 							<td>a format that does not exist: <code>format: { title: { func: 'Upper' } }</code>, with no <code>formatColUpper</code> function. The built-in formats are <code>Date</code> and <code>DateTime</code>; your own are added to the prototype</td>
 						</tr>
 
-						<!-- UPDATE -->
+						<!-- INSERT and UPDATE -->
 						<tr>
 							<td>JS-004030</td>
-							<td rowspan="7">Values written with update</td>
+							<td rowspan="13">insert and update</td>
 							<td>Column "…" not found in table "…"!</td>
 							<td>checked inside the engine. With <code>query()</code> an unknown column gives JS-004061 first, so this one is not expected</td>
 						</tr>
 						<tr>
 							<td>JS-004031</td>
 							<td>The primary key of table "…" is required to run the query!</td>
-							<td><code>data</code> without the primary key: <code>data: { price: 10 }</code>. Use <code>0</code> to insert a new row</td>
+							<td><code>insert</code>, <code>update</code> or <code>delete</code> on a table defined without a <code>primary</code> column</td>
+						</tr>
+						<tr>
+							<td>JS-004032</td>
+							<td>Primary key "…" is 0 or empty: use the insert command to add a row!</td>
+							<td><code>update</code> with <code>data: { IDbook: 0, … }</code>: to add a row use <code>insert</code></td>
+						</tr>
+						<tr>
+							<td>JS-004033</td>
+							<td>Primary key "…" in data cannot be used together with WHERE!</td>
+							<td><code>update</code> with the primary key in <code>data</code> and a <code>where</code>: the two could select different rows. Use one of them</td>
+						</tr>
+						<tr>
+							<td>JS-004034</td>
+							<td>Primary key "…" in data cannot be used with more than one table: use WHERE!</td>
+							<td><code>update</code> of more tables with a primary key in <code>data</code>: <code>data: { book: { IDbook: 3, … } }</code></td>
+						</tr>
+						<tr>
+							<td>JS-004035</td>
+							<td>Duplicate primary key "…" in table "…"!</td>
+							<td><code>insert</code> with a primary key that exists, or the same key twice in <code>data</code>. No row is written</td>
+						</tr>
+						<tr>
+							<td>JS-004036</td>
+							<td>ORDER and LIMIT cannot be used to update more than one table!</td>
+							<td><code>update</code> of more tables with <code>order</code> or <code>limit</code>, as in MySQL</td>
+						</tr>
+						<tr>
+							<td>JS-004037</td>
+							<td>Update of more than one table: data must be grouped by table ({ table: { column: value } })!</td>
+							<td><code>update</code> of more tables with <code>data: { fine: 0 }</code> instead of <code>data: { loan: { fine: 0 } }</code></td>
 						</tr>
 						<tr>
 							<td>JS-004122</td>

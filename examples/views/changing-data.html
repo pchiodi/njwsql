@@ -71,24 +71,54 @@
 				</h5>
 
 				<section>
+					<h2 class="h4">
+						Insert
+					</h2>
 					<p>
-						<code>update</code> changes one row, found by its primary key, and returns <code>[id]</code>. Put in
-						<code>data</code> the primary key and only the columns you want to change: the others keep their value.
-						With a primary key of <code>0</code> (or empty) the same command inserts a new row and returns
-						<code>[newId]</code>, the next value of the key.
+						<code>insert</code> adds one row (<code>data</code> is an object) or more rows (an array) to a table,
+						and returns the IDs of the new rows. The primary key is automatic, the next value; an explicit key is
+						used if no row has it. The columns that are not given are empty.
 					</p>
 					<textarea class="code">
-						// Update: only the price of book #3 changes
-						$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });       // updated: [3]
+						$JDB.query({ command: 'insert', from: 'book', data: { title: 'New', year: 2026 } });       // inserted: [1001]
+						$JDB.query({ command: 'insert', from: 'book', data: [{ title: 'A' }, { title: 'B' }] });    // inserted: [1002, 1003]
+					</textarea>
+				</section>
 
-						// Insert: primary key 0
-						$JDB.query({ command: 'update', from: 'book', data: { IDbook: 0, title: 'New', year: 2026 } }); // updated: [1001]
+				<section>
+					<h2 class="h4">
+						Update
+					</h2>
+					<p>
+						<code>update</code> writes the values of <code>data</code> in the rows found by <code>where</code>, which
+						can also use <code>order</code> and <code>limit</code>; without <code>where</code> it changes all the
+						rows. The other columns keep their value. It returns the IDs of the updated rows, for each table. A
+						primary key in <code>data</code> is a shortcut for <code>where</code>: it updates that row.
+					</p>
+					<textarea class="code">
+						// The open loans: a fine of 5
+						$JDB.query({ command: 'update', from: 'loan', where: 'returned=""', data: { fine: 5 } });   // updated: { loan: [...] }
+
+						// Book #3: only the price changes (the same as where: 'IDbook=3')
+						$JDB.query({ command: 'update', from: 'book', data: { IDbook: 3, price: 19.9 } });         // updated: { book: [3] }
 					</textarea>
 					<p>
-						The values are checked against the type of the column: a text in an <code>int</code> column is an
-						error. Dates can be given as <code>Y-m-d</code> strings, <code>Date</code> objects or in the format set
-						with <code>formatDate</code> (here <code>d/m/Y</code>). If no row has that key, nothing changes and
-						<code>update</code> returns <code>[]</code>.
+						With more tables, joined as in a select, <code>data</code> is grouped by table. A row found more than
+						once by the join is written once.
+					</p>
+					<textarea class="code">
+						$JDB.query({
+							command: 'update',
+							from:    'loan, book',
+							where:   'loan.bookID=book.IDbook AND book.IDbook=3',
+							data:    { loan: { fine: 0 }, book: { price: 15 } }
+						});
+						// updated: { loan: [...], book: [3] }
+					</textarea>
+					<p>
+						The values are checked against the type of the column before writing: a text in an <code>int</code>
+						column is an error, and an error writes nothing. Dates can be given as <code>Y-m-d</code> strings,
+						<code>Date</code> objects or in the format set with <code>formatDate</code> (here <code>d/m/Y</code>).
 					</p>
 				</section>
 
@@ -146,7 +176,7 @@
 			const examples = [
 								{
 									'label': 'Change the price of book #3',
-									'note': 'update, returns [id]',
+									'note': 'update with the primary key in data',
 									'query': {command: 'update', from: 'book', data: {'IDbook': 3, 'price': 19.9}}
 								},
 								{
@@ -156,8 +186,13 @@
 								},
 								{
 									'label': 'Add a new book',
-									'note': 'insert: primary key 0, returns [newId]',
-									'query': {'command': 'update', 'from': 'book', 'data': {'IDbook': 0, 'autID': 1, 'genIDs': '1,5', 'title': 'The Last Page', 'year': 2026, 'pages': 280, 'price': 22.5}}
+									'note': 'insert, returns [newId]',
+									'query': {'command': 'insert', 'from': 'book', 'data': {'autID': 1, 'genIDs': '1,5', 'title': 'The Last Page', 'year': 2026, 'pages': 280, 'price': 22.5}}
+								},
+								{
+									'label': 'Add two books',
+									'note': 'insert of more rows',
+									'query': {'command': 'insert', 'from': 'book', 'data': [{'autID': 2, 'genIDs': '2', 'title': 'Night Shift', 'year': 2026, 'pages': 310, 'price': 18}, {'autID': 3, 'genIDs': '4', 'title': 'Glass Forest', 'year': 2026, 'pages': 420, 'price': 24}]}
 								},
 								{
 									'label': 'Check the newest books',
@@ -178,6 +213,16 @@
 										$JDB.query({ command: 'update', from: 'loan', data: { IDloan: loan.row.IDloan, returned: new Date(), fine: 5 } });
 										return $JDB.query({ command: 'selectrow', select: '*', from: 'loan', where: 'IDloan=' + loan.row.IDloan });
 									}
+								},
+								{
+									'label': 'A fine for the loans due in October',
+									'note': 'update with WHERE',
+									'query': {'command': 'update', 'from': 'loan', 'where': 'returned="" AND dateTo<"2026-11-01"', 'data': {'fine': 10}}
+								},
+								{
+									'label': 'Loans due in October: fine and price of the book',
+									'note': 'update of two tables',
+									'query': {'command': 'update', 'from': 'loan, book', 'where': 'loan.bookID=book.IDbook AND loan.returned="" AND loan.dateTo<"2026-11-01"', 'data': {'loan': {'fine': 20}, 'book': {'price': 5}}}
 								},
 								{
 									'label': 'Delete the 5 oldest open loans',
@@ -201,7 +246,7 @@
 								},
 								{
 									'label': 'Update a book that does not exist',
-									'note': 'returns []',
+									'note': 'returns { book: [] }',
 									'query': {'command': 'update', 'from': 'book', 'data': {'IDbook': 99999, 'price': 10}}
 								},
 								{

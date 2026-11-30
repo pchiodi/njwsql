@@ -14,9 +14,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   aggregates (`having: 'n > 1'` with `COUNT(*) AS n`). Without `groupBy` it filters the one row of the
   aggregates, or the rows on the aliases of the select. It runs before `order` and `limit`.
 - Statistics: the phases `query having` and `result having`.
+- `insert`: adds one row (`data` an object) or more rows (`data` an array) to a table and returns
+  `{ command: 'insert', inserted: [ids] }`. A primary key `0`, empty or missing is automatic, an explicit key is
+  used if it is free (`JS-004035` if it exists). All the rows are checked before writing: an error writes no row.
+- `update` with `where`, `order` and `limit`: the values of `data` are written in all the rows found (all the rows
+  of the table without `where`), also on more tables joined as in a select, with `data` grouped by table
+  (`{ loan: { fine: 0 }, book: { price: 10 } }`). A row found more than once by the join is written once, the
+  `NULL` side of a `LEFT JOIN` is not written.
 
 ### Changed
 
+- **Breaking:** `update` returns `{ command: 'update', updated: { table: [ids] } }`, like `delete`, instead of
+  `updated: [id]`.
+- **Breaking:** `update` no longer inserts: a primary key `0` or empty throws `JS-004032`, use `insert`. A primary
+  key `> 0` in `data` is still a shortcut for `where` (`IDbook: 3` = `where: 'IDbook = 3'`); not together with
+  `where` (`JS-004033`) and not with more tables (`JS-004034`).
+- **Breaking:** `update` without the primary key in `data` and without `where` updates all the rows, as in SQL.
+  Before it threw `JS-004031`.
 - The alias of an aggregate in `where` throws `JS-004084` (use `having`). Before the condition was false for
   every row, because `where` runs before the groups: the query returned no rows, without an error.
 - A word without quotes in an `IN` list throws `JS-004153`. Before it was read as a string, so a subquery

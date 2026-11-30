@@ -73,16 +73,15 @@ export const SAME = [
 	['error: SUM on a string', { command: 'select', select: 'SUM(title) AS s', from: 'book' }],
 	['error: LIKE without a string', { command: 'select', select: 'title', from: 'book', where: 'title LIKE year' }],
 	['error: brackets', { command: 'select', select: 'title', from: 'book', where: '(year > 2000' }],
-	['error: too many tables in update', { command: 'update', from: 'book, author', data: { IDbook: 1 } }],
+	['error: too many tables in insert', { command: 'insert', from: 'book, author', data: { title: 'x' } }],
 	/////////////////////////////// changes (run in sequence)
 	['update', { command: 'update', from: 'book', data: { IDbook: 2, price: 17.5, title: 'A Winter in Pradolino (2nd ed.)' } }],
 	['check update', { command: 'select', select: 'IDbook, title, price', from: 'book', where: 'IDbook = 2' }],
 	['update date (normalized)', { command: 'update', from: 'member', data: { IDmem: 3, birthDate: '18/06/2009' } }],
 	['check update date', { command: 'select', select: 'IDmem, birthDate', from: 'member', where: 'IDmem = 3' }],
-	['insert', { command: 'update', from: 'book', data: { IDbook: 0, autID: 12, genIDs: '9', title: 'Northern Routes', year: 2024, pages: 300, price: 19.9 } }],
+	['insert', { command: 'insert', from: 'book', data: { autID: 12, genIDs: '9', title: 'Northern Routes', year: 2024, pages: 300, price: 19.9 } }],
 	['check insert', { command: 'select', select: '*', from: 'book', where: 'IDbook > 14', order: 'IDbook' }],
 	['error: update with an invalid integer', { command: 'update', from: 'book', data: { IDbook: 3, pages: 'tante' } }],
-	['error: update without primary key', { command: 'update', from: 'book', data: { title: 'x' } }],
 	['delete with where', { command: 'delete', from: 'loan', where: 'returned = ""' }],
 	['delete with order and limit', { command: 'delete', from: 'loan', order: 'IDloan DESC', limit: 2 }],
 	['check delete', { command: 'select', select: 'IDloan', from: 'loan', order: 'IDloan' }],
@@ -143,7 +142,7 @@ export const FIXED = [
 		[]], // after the insert Ortwin has a book too
 	['COUNT(1) counts the rows', { command: 'select', select: 'COUNT(1) AS n', from: 'genre' },
 		[{ n: 10 }]],
-	['insert keeps 0 values', { command: 'update', from: 'genre', data: { IDgen: 0, name: 'Zero', desc: '', css: 'opt-blue' } },
+	['insert keeps 0 values', { command: 'insert', from: 'genre', data: { name: 'Zero', desc: '', css: 'opt-blue' } },
 		[11]],
 	['MAX with 0 values', { command: 'select', select: 'MAX(fine) AS mx, MIN(fine) AS mn', from: 'loan', where: 'fine < 1' },
 		[{ mx: 0, mn: 0 }]],
@@ -208,7 +207,16 @@ export const ERRORS = [
 	['unknown column type', (db) => db.set({ db: { t: { column: { id: { type: 'primary' }, x: { type: 'foo' } }, data: [] } } }), 'JS-004000'],
 	['export of a missing table', (db) => db.export({ from: 'nope' }), 'JS-004001'],
 	['debugTable of a missing table', (db) => { db.set({ debug: () => {} }); db.debugTable(['nope']); }, 'JS-004001'],
-	['update of a missing column (module)', (db) => db.wasmCall('run', ['update', 'book', [['IDbook', 1], ['nope', 1]]]), 'JS-004030'],
+	['update of a missing column (module)', (db) => db.wasmCall('run', ['update', 'book', null, null, null, [['book', [['nope', 1]]]]]), 'JS-004030'],
+	['delete on a table without a primary key', (db) => { db.set({ db: { t: { column: { x: { type: 'int' } }, data: [] } } }); db.query({ command: 'delete', from: 't' }); }, 'JS-004031'],
+	['update with a primary key of 0', { command: 'update', from: 'book', data: { IDbook: 0, title: 'x' } }, 'JS-004032'],
+	['update with a primary key and WHERE', { command: 'update', from: 'book', data: { IDbook: 3, title: 'x' }, where: 'IDbook = 4' }, 'JS-004033'],
+	['update of two tables with a primary key in data', { command: 'update', from: 'loan, book', where: 'loan.bookID = book.IDbook', data: { book: { IDbook: 3, price: 1 } } }, 'JS-004034'],
+	['insert of an existing primary key', { command: 'insert', from: 'genre', data: { IDgen: 3, name: 'x' } }, 'JS-004035'],
+	['insert of the same primary key twice', { command: 'insert', from: 'genre', data: [{ IDgen: 50, name: 'x' }, { IDgen: 50, name: 'y' }] }, 'JS-004035'],
+	['update of two tables with ORDER', { command: 'update', from: 'loan, book', where: 'loan.bookID = book.IDbook', order: 'IDloan', data: { book: { price: 1 } } }, 'JS-004036'],
+	['update of two tables with data not grouped by table', { command: 'update', from: 'loan, book', where: 'loan.bookID = book.IDbook', data: { fine: 1 } }, 'JS-004037'],
+	['update of two tables with a table not in FROM', { command: 'update', from: 'loan, book', where: 'loan.bookID = book.IDbook', data: { genre: { name: 'x' } } }, 'JS-004053'],
 	['empty FROM', { command: 'select', select: 'title', from: ' ' }, 'JS-004050'],
 	['table twice in FROM', { command: 'select', select: 'title', from: 'book, book' }, 'JS-004055'],
 	['format of a missing column', { command: 'select', select: 'title', from: 'book', format: { nope: { func: 'Date' } } }, 'JS-004060'],
@@ -239,7 +247,57 @@ export const ERRORS = [
 	['update with an invalid date', { command: 'update', from: 'member', data: { IDmem: 1, birthDate: '31/02/2001' } }, 'JS-004163'],
 	['update with an invalid json value', (db) => {
 		db.set({ db: { note: { column: { id: { type: 'primary' }, meta: { type: 'json' } }, data: [] } } });
-		db.query({ command: 'update', from: 'note', data: { id: 0, meta: 'text' } });
+		db.query({ command: 'insert', from: 'note', data: { meta: 'text' } });
 	}, 'JS-004164'],
 	['internal module error', (db) => db.wasmCall('run', ['nope']), 'JS-004180'],
+];
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// insert and update: [name, steps, expected]. The steps run in order on a new database loaded with the
+// test data; expected has the result of every step ({ error: code } for an error).
+const sel = (select, from, where, order) => ({ command: 'select', select, from, where, order });
+export const WRITE = [
+	['insert of one row', [
+		{ command: 'insert', from: 'genre', data: { name: 'Horror', desc: '', css: '' } },
+		sel('IDgen, name', 'genre', 'IDgen > 10', 'IDgen'),
+	], [[11], [{ IDgen: 11, name: 'Horror' }]]],
+	['insert of several rows, with a free explicit key', [
+		{ command: 'insert', from: 'genre', data: [{ name: 'A' }, { IDgen: 20, name: 'B' }, { name: 'C' }] },
+		sel('IDgen, name, css', 'genre', 'IDgen > 10', 'IDgen'),
+	], [[11, 20, 21], [{ IDgen: 11, name: 'A', css: '' }, { IDgen: 20, name: 'B', css: '' }, { IDgen: 21, name: 'C', css: '' }]]],
+	['insert: an existing key writes no row (all or nothing)', [
+		{ command: 'insert', from: 'genre', data: [{ name: 'A' }, { IDgen: 3, name: 'B' }] },
+		sel('COUNT(*) AS n', 'genre'),
+	], [{ error: 'JS-004035' }, [{ n: 10 }]]],
+	['update of one row by its primary key', [
+		{ command: 'update', from: 'book', data: { IDbook: 3, price: 17.5 } },
+		sel('IDbook, price', 'book', 'IDbook = 3'),
+	], [{ book: [3] }, [{ IDbook: 3, price: 17.5 }]]],
+	['update of a primary key that does not exist', [
+		{ command: 'update', from: 'book', data: { IDbook: 999, price: 1 } },
+	], [{ book: [] }]],
+	['update with WHERE', [
+		{ command: 'update', from: 'loan', where: 'returned = ""', data: { fine: 9 } },
+		sel('IDloan', 'loan', 'fine = 9', 'IDloan'),
+	], [{ loan: [12, 13, 14, 15, 16] }, [{ IDloan: 12 }, { IDloan: 13 }, { IDloan: 14 }, { IDloan: 15 }, { IDloan: 16 }]]],
+	['update with WHERE, ORDER and LIMIT', [
+		{ command: 'update', from: 'loan', where: 'returned = ""', order: 'IDloan DESC', limit: 2, data: { fine: 8 } },
+		sel('IDloan', 'loan', 'fine = 8', 'IDloan'),
+	], [{ loan: [16, 15] }, [{ IDloan: 15 }, { IDloan: 16 }]]],
+	['update without WHERE: all the rows', [
+		{ command: 'update', from: 'genre', data: { css: 'x' } },
+		sel('COUNT(*) AS n', 'genre', 'css = "x"'),
+	], [{ genre: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, [{ n: 10 }]]],
+	['update of two tables with a LEFT JOIN', [
+		{ command: 'update', from: 'loan LEFT JOIN book ON book.IDbook = loan.bookID', where: 'loan.IDloan <= 3', data: { loan: { fine: 1 }, book: { pages: 1 } } },
+		sel('IDloan, fine, IDbook, pages', 'loan, book', 'loan.bookID = book.IDbook AND IDloan <= 3', 'IDloan'),
+	], [{ loan: [1, 2, 3], book: [1, 3, 10] }, [{ IDloan: 1, fine: 1, IDbook: 1, pages: 1 }, { IDloan: 2, fine: 1, IDbook: 3, pages: 1 }, { IDloan: 3, fine: 1, IDbook: 10, pages: 1 }]]],
+	['update of a row found twice by the join: written once', [
+		{ command: 'update', from: 'loan, book', where: 'loan.bookID = book.IDbook AND book.IDbook = 3', data: { book: { pages: 2 } } },
+		sel('IDbook, pages', 'book', 'IDbook = 3'),
+	], [{ book: [3] }, [{ IDbook: 3, pages: 2 }]]],
+	['update of a LEFT JOIN: the NULL side is not written', [
+		{ command: 'update', from: 'author LEFT JOIN book ON book.autID = author.IDaut', where: 'author.IDaut = 12', data: { author: { country: 'Canada' }, book: { price: 3 } } },
+		sel('IDaut, country', 'author', 'IDaut = 12'),
+	], [{ author: [12], book: [] }, [{ IDaut: 12, country: 'Canada' }]]],
 ];
