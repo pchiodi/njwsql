@@ -15,7 +15,7 @@ import { Val, K_NULL, K_NUM, K_STR, isStringy, looseEq, jsGt, jsLt, jsGe, jsLe, 
 import { Table } from "./table";
 import { out } from "./io";
 import { splitCommas } from "./lexer";
-import { perf, isDbg, P_ROWS_REQUEST, P_RESULT_ORDER, P_RESULT_LIMIT } from "./debug";
+import { perf, isDbg, P_ROWS_REQUEST, P_RESULT_ORDER, P_RESULT_LIMIT, P_RESULT_HAVING } from "./debug";
 import {
 	Query, Expr, Operand, Slot, Func,
 	S_COL, S_FUNC, 
@@ -535,13 +535,25 @@ export function execute(q: Query): Array<RRow> {
 	level(0);
 	if (G_on) groupFinish();
 	perf(P_ROWS_REQUEST);
-	if (results.length > 1) {
-		sortRows();
+	/////////////////////////////// HAVING: on the groups (or on the rows, without groupBy), before ORDER and LIMIT
+	if (Q.havingConj.length > 0) {
+		const kept = new Array<RRow>(0);
+		for (let i = 0; i < results.length; i++) {
+			const rr = unchecked(results[i]);
+			bind(rr);
+			if (allTrue(Q.havingConj)) kept.push(rr);
+		}
+		results = kept;
+		perf(P_RESULT_HAVING);
+	}
+	/////////////////////////////// a phase is recorded only if its clause is in the query
+	if (Q.order.length > 0) {
+		if (results.length > 1) sortRows();
 		perf(P_RESULT_ORDER);
+	}
+	if (Q.limit.length > 0) {
 		applyLimit();
 		perf(P_RESULT_LIMIT);
-	} else {
-		applyLimit();
 	}
 	return results;
 }

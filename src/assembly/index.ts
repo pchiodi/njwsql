@@ -25,7 +25,7 @@ import { Query } from "./query";
 import { execute, writeSelect, identKey, bindAndRead } from "./exec";
 import {
 	setDbg, perf, P_QUERY_FROM, P_QUERY_SELECT, P_QUERY_ORDER, P_QUERY_WHERE, P_QUERY_LIMIT, P_QUERY_GROUP,
-	P_RESULT_UPDATE, P_RESULT_INSERT, P_RESULT_DELETE
+	P_QUERY_HAVING, P_RESULT_UPDATE, P_RESULT_INSERT, P_RESULT_DELETE
 } from "./debug";
 
 const FROM_MAX = 6;
@@ -163,9 +163,10 @@ function runSelect(jp: JP): void {
 	const fromStr = nextStr(jp);
 	const where = nextStr(jp);
 	const groupBy = nextStr(jp);
+	const having = nextStr(jp);
 	const order = nextStr(jp);
 	const limit = nextStr(jp);
-	/////////////////////////////// same order as commandSelect
+	/////////////////////////////// same order as commandSelect; a phase is recorded only if its clause is in the query
 	const q = new Query();
 	q.parseFrom(fromStr !== null ? fromStr : "", FROM_MAX);
 	perf(P_QUERY_FROM);
@@ -174,8 +175,8 @@ function runSelect(jp: JP): void {
 	if (order !== null) { q.parseOrder(order); perf(P_QUERY_ORDER); }
 	if (where !== null) { q.parseWhere(where); if (q.whereConj.length > 0) perf(P_QUERY_WHERE); }
 	if (limit !== null) { q.parseLimit(limit); perf(P_QUERY_LIMIT); }
-	if (groupBy !== null) q.parseGroupBy(groupBy);
-	perf(P_QUERY_GROUP);
+	if (groupBy !== null) { q.parseGroupBy(groupBy); if (q.groupBy.length > 0) perf(P_QUERY_GROUP); }
+	if (having !== null) { q.parseHaving(having); if (q.havingConj.length > 0) perf(P_QUERY_HAVING); }
 	const rows = execute(q);
 	writeSelect(q, rows);
 }

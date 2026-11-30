@@ -205,6 +205,7 @@ export class Query {
 
 	whereConj: Array<Expr> = [];
 	levelConj: Array<Array<Expr>> = [];
+	havingConj: Array<Expr> = [];	// HAVING: evaluated on the groups (or on the rows, without groupBy)
 
 	groupBy: Array<i32> = [];
 	implicitGroup: bool = false;
@@ -561,17 +562,30 @@ export class Query {
 		const s = src.trim();
 		if (s.length == 0) return;
 		if (s.length <= 2) fail("queryWhere", "JS-004080", [s]);
-		if (!bracketsBalanced(s)) fail("queryWhere", "JS-004191");
+		this.parseConditions(s, "queryWhere", this.whereConj);
+	}
+
+	/** HAVING: the same conditions as WHERE, also on the aliases of the aggregates (after the select and groupBy) */
+	parseHaving(src: string): void {
+		const s = src.trim();
+		if (s.length == 0) return;
+		if (s.length <= 2) fail("queryHaving", "JS-004085", [s]);
+		this.parseConditions(s, "queryHaving", this.havingConj);
+	}
+
+	/** Parses a list of conditions (WHERE, HAVING) and splits the top-level ANDs into dst */
+	private parseConditions(s: string, ctx: string, dst: Array<Expr>): void {
+		if (!bracketsBalanced(s)) fail(ctx, "JS-004191");
 		this.toks = tokenize(s);
 		this.tp = 0;
-		this.ctx = "queryWhere";
+		this.ctx = ctx;
 		const e = this.parseOr();
 		const t = this.tok();
 		if (t.t != T_EOF) {
-			if (t.t == T_RP || t.t == T_LP) fail("queryWhere", "JS-004191");
+			if (t.t == T_RP || t.t == T_LP) fail(ctx, "JS-004191");
 			fail("whereDataOperand", "JS-004083", [t.s]);
 		}
-		this.flatten(e, this.whereConj);
+		this.flatten(e, dst);
 		this.toks = [];
 	}
 
@@ -673,8 +687,10 @@ export class Query {
 					const it = this.tok();
 					if (it.t == T_RP) { this.tp++; break; }
 					if (it.t == T_COMMA) { this.tp++; continue; }
-					if (it.t == T_STR || it.t == T_WORD) o.list.push(Val.ofStr(it.s));
+					if (it.t == T_STR) o.list.push(Val.ofStr(it.s));
 					else if (it.t == T_NUM) o.list.push(Val.ofNum(it.n));
+					/////////////////////////////// a word without quotes (also SELECT of a subquery)
+					else if (it.t == T_WORD) fail("reqFuncIn", "JS-004153", [it.s]);
 					else fail("reqFuncIn", "JS-004152");
 					this.tp++;
 				}
@@ -723,6 +739,8 @@ export class Query {
 			if (t.u == "NULL") return new Operand(O_LIT, "NULL");
 			const o = this.resolveCol(t.s, "selectColDataTable");
 			if (o.k == O_COL) this.addSlot(t.s, S_COL, o.ti, o.ci, -1, true);
+			/////////////////////////////// an aggregate is computed after WHERE: only HAVING can use it
+			if (o.k == O_FUNC && this.ctx != "queryHaving" && this.funcs[o.fi].agg) fail(this.ctx, "JS-004084", [t.s]);
 			return o;
 		}
 		if (t.t == T_EOF) fail("whereDataRequest", "JS-004088");

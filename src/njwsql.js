@@ -35,6 +35,7 @@ var njwsqlService = function(){
 									'from': 	{'type': ['string']},
 									'where': 	{'type': ['string', 'undefined']},
 									'groupBy': 	{'type': ['string', 'undefined']},
+									'having': 	{'type': ['string', 'undefined']},
 									'order': 	{'type': ['string', 'undefined']},
 									'limit': 	{'type': ['string', 'number', 'undefined']},
 									'data': 	{'type': ['object', 'array']},
@@ -104,6 +105,8 @@ var njwsqlService = function(){
 									'p9':	{'key':'P_RESULT_UPDATE', 	'label':'result update'},
 									'p10':	{'key':'P_RESULT_INSERT', 	'label':'result insert'},
 									'p11':	{'key':'P_RESULT_DELETE', 	'label':'result delete'},
+									'p12':	{'key':'P_QUERY_HAVING', 	'label':'query having'},
+									'p13':	{'key':'P_RESULT_HAVING', 	'label':'result having'},
 						},
 						'error': {
 									'JS-004000': 'Unknown type "#0#" for column "#1#.#2#"!',
@@ -126,6 +129,8 @@ var njwsqlService = function(){
 									'JS-004070': 'Error in select function "#0#": #1#',
 									'JS-004080': 'WHERE clause "#0#" is too short!',
 									'JS-004083': 'Invalid query operand "#0#"!',
+									'JS-004084': 'Aggregate "#0#" cannot be used in WHERE: use HAVING!',
+									'JS-004085': 'HAVING clause "#0#" is too short!',
 									'JS-004088': 'No condition found (missing operator)!',
 									'JS-004089': 'Malformed value "#0#"!',
 
@@ -137,8 +142,9 @@ var njwsqlService = function(){
 
 									'JS-004110': 'Invalid format function "#0#"!',
 									'JS-004122': 'Value "#0#" is not an integer in column "#1#.#2#"!',
-									'JS-004150': 'LIKE parsing error: the value after LIKE must be a string in double quotes.',
+									'JS-004150': 'LIKE parsing error: the value after LIKE must be a string in quotes.',
 									'JS-004152': 'IN parsing error: the value after IN must be a list of values in round brackets.',
+									'JS-004153': 'IN parsing error: value "#0#" must be a string in quotes or a number!',
 									'JS-004160': 'Value "#0#" is not a string in column "#1#.#2#"!',
 									'JS-004162': 'Value "#0#" is not a number in column "#1#.#2#"!',
 									'JS-004163': 'Value "#0#" is not a date in column "#1#.#2#"!',
@@ -477,6 +483,7 @@ njwsqlService.prototype.commandSelect = function( query ){
 											this.queryStr( query.from ),
 											this.queryStr( query.where ),
 											this.queryStr( query.groupBy ),
+											this.queryStr( query.having ),
 											this.queryStr( query.order ),
 											this.queryStr( query.limit ),
 	]);

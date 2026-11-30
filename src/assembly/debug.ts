@@ -28,6 +28,8 @@ export const P_RESULT_LIMIT = 8;
 export const P_RESULT_UPDATE = 9;
 export const P_RESULT_INSERT = 10;
 export const P_RESULT_DELETE = 11;
+export const P_QUERY_HAVING = 12;
+export const P_RESULT_HAVING = 13;
 
 let dbg = false;
 

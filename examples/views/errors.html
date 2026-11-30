@@ -189,10 +189,10 @@
 							<td>a function on a column of the wrong type: <code>MIN(title)</code>, <code>SUM(birthDate)</code>. <code>SUM</code> needs a numeric column, <code>MIN</code> and <code>MAX</code> a numeric, <code>date</code> or <code>dateTime</code> column</td>
 						</tr>
 
-						<!-- WHERE -->
+						<!-- WHERE and HAVING -->
 						<tr>
 							<td>JS-004080</td>
-							<td rowspan="7">where</td>
+							<td rowspan="10">where and having</td>
 							<td>WHERE clause "…" is too short!</td>
 							<td>a <code>where</code> that cannot be a condition: <code>where: 'a'</code></td>
 						</tr>
@@ -200,6 +200,16 @@
 							<td>JS-004083</td>
 							<td>Invalid query operand "…"!</td>
 							<td>two conditions without <code>AND</code> or <code>OR</code>: <code>year&gt;2000 year&lt;2010</code></td>
+						</tr>
+						<tr>
+							<td>JS-004084</td>
+							<td>Aggregate "…" cannot be used in WHERE: use HAVING!</td>
+							<td>the alias of <code>COUNT</code>, <code>SUM</code>, <code>MIN</code> or <code>MAX</code> in <code>where</code>, which runs before the groups: <code>where: 'n &gt; 1'</code> with <code>COUNT(*) AS n</code>. Use <code>having: 'n &gt; 1'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004085</td>
+							<td>HAVING clause "…" is too short!</td>
+							<td>a <code>having</code> that cannot be a condition: <code>having: 'n'</code></td>
 						</tr>
 						<tr>
 							<td>JS-004088</td>
@@ -213,13 +223,18 @@
 						</tr>
 						<tr>
 							<td>JS-004150</td>
-							<td>LIKE parsing error: the value after LIKE must be a string in double quotes.</td>
+							<td>LIKE parsing error: the value after LIKE must be a string in quotes.</td>
 							<td><code>title LIKE night</code> instead of <code>title LIKE "%night%"</code></td>
 						</tr>
 						<tr>
 							<td>JS-004152</td>
 							<td>IN parsing error: the value after IN must be a list of values in round brackets.</td>
 							<td><code>IDbook IN 5</code> instead of <code>IDbook IN (5)</code></td>
+						</tr>
+						<tr>
+							<td>JS-004153</td>
+							<td>IN parsing error: value "…" must be a string in quotes or a number!</td>
+							<td>a word without quotes in the list: <code>country IN (Italy, "France")</code>, or a subquery, which is not supported: <code>IN (SELECT …)</code></td>
 						</tr>
 						<tr>
 							<td>JS-004191</td>

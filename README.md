@@ -137,8 +137,8 @@ the current data back.
 
 | `command` | Required | Optional | Returns |
 |---|---|---|---|
-| `select` | `select`, `from` | `where`, `groupBy`, `order`, `limit`, `format` | `{ command: 'select', rows: [rows] }`: an array of row objects |
-| `selectrow` | `select`, `from` | `where`, `groupBy`, `order`, `format` | `{ command: 'selectrow', row }`: the first row, or `false` |
+| `select` | `select`, `from` | `where`, `groupBy`, `having`, `order`, `limit`, `format` | `{ command: 'select', rows: [rows] }`: an array of row objects |
+| `selectrow` | `select`, `from` | `where`, `groupBy`, `having`, `order`, `format` | `{ command: 'selectrow', row }`: the first row, or `false` |
 | `update` | `from`, `data` | | `{ command: 'update', updated: [id] }`: the ID of the updated row. With a primary key of `0` (or empty) it inserts a new row and returns `[newId]` |
 | `delete` | `from` | `where`, `order`, `limit` | `{ command: 'delete', deleted: { table: [ids] } }` |
 
@@ -174,12 +174,16 @@ Invalid queries throw an `Error` whose message starts with a code, e.g.
 
 ### Supported syntax
 
+The full list of MySQL commands, clauses, operators, functions and types, with what NJWsql supports, supports
+with differences, plans or does not plan, is in [docs/mysql-compatibility.md](docs/mysql-compatibility.md).
+
 | Clause | Supported |
 |---|---|
 | `from` | `a, b` (cross join filtered by `where`), `a LEFT [OUTER] JOIN b ON …`, `a [INNER] JOIN b ON …`, up to 6 tables |
 | `select` | `*`, `table.*`, `col`, `table.col`, `… AS alias`, `CONCAT(…)`, `COUNT(…)`, `COUNT(*)`, `SUM(…)`, `MAX(…)`, `MIN(…)` (numbers, also dates for `MAX` / `MIN`), `RAND()` |
-| `where` | `=` `<>` `!=` `>` `>=` `<` `<=`, `LIKE "%…%"`, `NOT LIKE`, `IN (1, 2, "a")`, `NOT IN`, `value IN column` (comma-separated list in a column), `IS [NOT] NULL`, `AND`, `OR`, `NOT`, brackets |
+| `where` | `=` `<>` `!=` `>` `>=` `<` `<=`, `LIKE "%…%"`, `NOT LIKE`, `IN (1, 2, "a")` (strings in quotes), `NOT IN`, `value IN column` (comma-separated list in a column), `IS [NOT] NULL`, `AND`, `OR`, `NOT`, brackets |
 | `groupBy` | one or more columns or aliases. Aggregates without `groupBy` produce a single row |
+| `having` | the conditions of `where`, applied to the groups: also on the aliases of `COUNT`, `SUM`, `MIN`, `MAX` (`having: 'n > 1'`), which `where` cannot use |
 | `order` | `col [ASC\|DESC], …` (stable sort) |
 | `limit` | `n` or `offset, count`: positive integers (the offset can also be 0) |
 

@@ -65,6 +65,9 @@ runs when the wrapper calls `__collect()`, which it does after a call has grown 
   constant filters) and dropped by insert, update and delete. It is consistent with JavaScript loose
   equality (`5 == "5"`).
 - **Streaming aggregation**: `GROUP BY` aggregates rows while scanning instead of materializing them.
+- **HAVING**: its conditions (`Query.havingConj`, parsed like `WHERE`) are evaluated on the groups after the
+  aggregation (or on the rows, without `groupBy`), before `ORDER` and `LIMIT`. `WHERE` runs before the groups,
+  so the alias of an aggregate there throws `JS-004084`.
 - **Sorting**: sort keys are extracted once into typed arrays. Sorting is a stable merge sort on an index
   array, or a top-K selection when there is a `LIMIT`.
 - **Comparisons** follow JavaScript semantics (`==`, `<`, `>`), so results match the reference.
@@ -173,7 +176,9 @@ error (`throwError` → `statsError`) records `error` and closes the measure at 
   of a `P_…` constant of `src/assembly/debug.ts`. The wrapper measures the elapsed time and records it with the
   label found in `_cfg.lang.performance['p' + id]` (`query from`, `query where`, `rows request`,
   `result order`, …). The extra phases `wasm input` / `wasm output` are the JSON transfer to and from the
-  module. `npm test` checks that every constant has its label. With `stats: false` no call is made.
+  module. `npm test` checks that every constant has its label. With `stats: false` no call is made. A phase
+  is recorded only when the query has its clause: `query group by`, `query having`, `result having`,
+  `result order`, `result limit` are missing from a query without `groupBy`, `having`, `order`, `limit`.
 - Statistics (possible, processed, found, returned rows) are counted by the module only with `stats: true`
   and stored in `result` of the select measure. With indexes the "processed" rows are fewer than in the
   reference.

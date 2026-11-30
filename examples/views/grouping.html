@@ -99,6 +99,20 @@
 
 				<section>
 					<h2 class="h4">
+						Filtering the groups: having
+					</h2>
+					<p>
+						<code>where</code> filters the rows before they are grouped, so it cannot use <code>COUNT</code>,
+						<code>SUM</code>, <code>MIN</code> or <code>MAX</code>. <code>having</code> filters the groups after
+						they are computed, with the same conditions as <code>where</code> and the aliases of the functions.
+					</p>
+					<textarea class="code">
+						{ command: 'select', select: 'country, COUNT(IDaut) AS authors', from: 'author', groupBy: 'country', having: 'authors >= 6' }
+					</textarea>
+				</section>
+
+				<section>
+					<h2 class="h4">
 						Other functions
 					</h2>
 					<p>
@@ -177,6 +191,11 @@
 									'label': 'Authors per country',
 									'note': 'GROUP BY, ORDER BY an alias',
 									'query': {'command': 'select', 'select': 'country, COUNT(IDaut) AS authors', 'from': 'author', 'groupBy': 'country', 'order': 'authors DESC, country ASC'}
+								},
+								{
+									'label': 'Countries with at least 6 authors',
+									'note': 'HAVING on a COUNT',
+									'query': {'command': 'select', 'select': 'country, COUNT(IDaut) AS authors', 'from': 'author', 'groupBy': 'country', 'having': 'authors >= 6', 'order': 'authors DESC, country ASC'}
 								},
 								{
 									'label': 'Members with and without the newsletter',

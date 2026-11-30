@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- `docs/mysql-compatibility.md`: the MySQL commands, clauses, operators, functions and column types, with what
+  NJWsql supports, supports with differences, plans or does not plan.
+- `having`, as `HAVING` in SQL: the conditions of `where` applied to the groups, also on the aliases of the
+  aggregates (`having: 'n > 1'` with `COUNT(*) AS n`). Without `groupBy` it filters the one row of the
+  aggregates, or the rows on the aliases of the select. It runs before `order` and `limit`.
+- Statistics: the phases `query having` and `result having`.
+
+### Changed
+
+- The alias of an aggregate in `where` throws `JS-004084` (use `having`). Before the condition was false for
+  every row, because `where` runs before the groups: the query returned no rows, without an error.
+- A word without quotes in an `IN` list throws `JS-004153`. Before it was read as a string, so a subquery
+  (`IN (SELECT …)`) was a list of words and returned no rows, without an error.
+- Statistics: `query group by`, `result order` and `result limit` are recorded only when the query has
+  `groupBy`, `order` and `limit`. Before they were recorded also without those clauses.
+- The message of `JS-004150` says "a string in quotes": single quotes are accepted too.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

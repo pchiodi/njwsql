@@ -168,13 +168,22 @@ check('stats: one measure per call, passed to the debug function', () => {
 	const sel = logs[1];
 	assert.deepEqual(sel.info, selectQuery);
 	assert.ok(typeof sel.time === 'number' && sel.time >= 0);
-	assert.deepEqual(sel.data.map(s => s.func), ['wasm input', 'query from', 'query select', 'query order', 'query where', 'query limit', 'query group by', 'rows request', 'result order', 'result limit', 'wasm output', 'result format']);
+	assert.deepEqual(sel.data.map(s => s.func), ['wasm input', 'query from', 'query select', 'query order', 'query where', 'query limit', 'rows request', 'result order', 'result limit', 'wasm output', 'result format']);
 	assert.ok(sel.data.every(s => typeof s.time === 'number' && s.time >= 0));
 	// books, processed, with year > 2010, returned (limit 3)
 	assert.deepEqual([sel.result.possible, sel.result.processed, sel.result.found, sel.result.returned], [15, 15, 10, 3]);
 	assert.equal(sel.error, false);
 	assert.equal(logs[2].result, false);
 	assert.equal(normalize(d.debugStats(false)).func, 'export');
+});
+check('stats: only the phases of the clauses in the query', () => {
+	const d = createDb();
+	d.set({ ...testDbConfig(), stats: true });
+	const phases = (q) => { d.query(q); return normalize(d.debugStats(false)).data.map(s => s.func); };
+	assert.deepEqual(phases({ command: 'select', select: 'title', from: 'book' }),
+		['wasm input', 'query from', 'query select', 'rows request', 'wasm output', 'result format']);
+	assert.deepEqual(phases({ command: 'select', select: 'autID, COUNT(*) AS n', from: 'book', groupBy: 'autID', having: 'n > 1' }),
+		['wasm input', 'query from', 'query select', 'query group by', 'query having', 'rows request', 'result having', 'wasm output', 'result format']);
 });
 check('stats with debug off: nothing is logged, debugStats() returns the last measure', () => {
 	const logs = [];
