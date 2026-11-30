@@ -145,10 +145,22 @@
 									'query': {'command': 'select', 'select': 'book.title, member.surname, loan.dateTo', 'from': 'loan, book, member', 'where': 'loan.bookID=book.IDbook AND loan.memID=member.IDmem AND loan.returned=""', 'order': 'loan.dateTo ASC'}
 								},
 								{
+									'label': 'Add a book',
+									'note': 'insert',
+									'type':'playground',
+									'query': {'command': 'insert', 'from': 'book', 'data': {'autID': 1, 'genIDs': '1', 'title': 'A New Book', 'year': 2026, 'pages': 200, 'price': 18}}
+								},
+								{
 									'label': 'Change a price',
 									'note': 'update',
 									'type':'playground',
 									'query': {'command': 'update', 'from': 'book', 'data': {'IDbook': 3, 'price': 15}}
+								},
+								{
+									'label': 'A fine for the open loans',
+									'note': 'update with where',
+									'type':'playground',
+									'query': {'command': 'update', 'from': 'loan', 'where': 'returned=""', 'data': {'fine': 5}}
 								},
 								{
 									'label': 'Delete the loans of a member',

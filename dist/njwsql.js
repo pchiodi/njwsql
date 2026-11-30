@@ -483,7 +483,7 @@ njwsqlService.prototype.queryStr = function( v ){
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 /**
- * Command -> Select, SelectRow, Update (insert), Delete
+ * Command -> Select, SelectRow, Insert, Update, Delete
 */
 njwsqlService.prototype.commandSelect = function( query ){
 	///////////////////////////////

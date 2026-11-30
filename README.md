@@ -60,6 +60,36 @@ for every join and grouping. NJWsql replaces them with one declarative query, an
   WebAssembly module, and joins and equality filters use hash indexes. See [Performance](#performance).
 - **Familiar**: if you know SQL, you already know how to use it.
 
+## Where to use it
+
+NJWsql fits wherever data is already in JavaScript and you want to ask it questions in SQL, without setting
+up a database server:
+
+- **Dashboards and reports in the browser**: load the data once from your API, then group, count, sum and
+  filter it instantly on every click, with no round trip to the server. 100,000 rows are filtered in a few
+  milliseconds.
+- **Catalogues, product lists and search pages**: filters, sorting and pagination (`limit: '20, 10'`) on the
+  client, while the user types.
+- **Offline-first apps and PWAs**: the data stays on the device and the queries keep working without a
+  network; with `storage: true` the tables are saved in `localStorage` and reloaded at the next visit.
+- **Admin tools and back offices**: build the screens before the back end exists, with queries that read like
+  the MySQL ones you will write later (see the [MySQL compatibility](docs/mysql-compatibility.md)).
+- **Fast prototyping**: put some JSON in a page and you have a working data layer
+  in minutes: tables, joins, filters, inserts and updates, all in the browser. Show the prototype, change the
+  data model on the fly, and move the same queries to a real database when the idea is confirmed.
+- **Node scripts and data processing**: join and aggregate JSON exports, API responses or converted CSV files
+  in a few lines, without installing and loading a database.
+- **An in-memory read model on the server**: keep a lookup table or a cache in a Node process and query it
+  with joins and indexes instead of nested loops.
+- **Teaching and learning SQL**: a page with the [Playground](https://pchiodi.github.io/njwsql/) is all you
+  need: no installation, no server, results in the browser.
+- **Teams coming from PHP and MySQL**: the same way of thinking about tables, joins and `GROUP BY`, now on the
+  front end.
+
+When **not** to use it: data that does not fit in memory, many users writing the same data at the same time,
+or when you need transactions and durable storage. That is the job of a real database server: NJWsql is a fast,
+light SQL engine for the data you already have in JavaScript.
+
 ## Demo
 
 `examples/index.html` is an interactive demo on a small library database (1,000 books, 400 members, 3,000 loans,
