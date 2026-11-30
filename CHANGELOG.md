@@ -24,6 +24,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Breaking:** `set()` checks and converts the values to the type of their column, as `insert` does: numbers
+  in a `string` column become text, numeric text in an `int` / `number` column becomes a number, dates are written
+  as `Y-m-d` / `Y-m-d H:i:s`. A value of the wrong type throws its error (`JS-004122`, `JS-004160`, `JS-004162`,
+  `JS-004163`, `JS-004164`) and the table is not loaded. Before the values were loaded as they were, so a text column
+  with numbers could not be ordered and a wrong date stayed in the table.
+- **Breaking:** an empty value `''` in an `int` or `number` column is `NULL` (in `set()`, `insert` and `update`):
+  `SUM`, `MIN`, `MAX` and `COUNT` skip it. Before it was stored as `''` and counted as `0`. In `date` and `dateTime`
+  columns `''` is still "no date".
+- Error messages name the function that found the problem: `njwsqlService.<function>` in the wrapper,
+  `wasm.<function>` in the WebAssembly engine (e.g. `JS-004053 wasm.addFromTable: …`). Before most of them named
+  functions of the reference implementation. The codes are the same. `JS-004070` names the SQL function (`MAX`).
+- The alias of a column of the select can be used in `where` and `having` (`title AS t`, `where: 't LIKE "A%"'`),
+  like the aliases of the functions. Before it threw `JS-004061`.
+- The alias of an aggregate in `groupBy` throws `JS-004096`, as in MySQL. Before all the rows went into one group,
+  because the aggregate is computed after the groups.
+- `LEFT JOIN` without `ON` throws `JS-004056`; before it was a cross join. `JOIN` without `ON` is still a cross join.
+- Stricter syntax: `RAND()` takes no arguments (`JS-004070`), the values of `IN (…)` are separated by commas and
+  the list is not empty (`JS-004152`), `limit` accepts only digits (`'+5'` throws `JS-004101`). Numbers in the
+  arguments of the functions are written as in `where` (`0x10` is no longer a number).
+- Statistics: `insert` and `update` also record the phase `query from`; `query order` and `query limit` are
+  recorded only when the clause has items.
+- A query can join up to 61 tables, as in MySQL (`_cfg.from.max`); before the limit was 6, needed by the reference
+  implementation but not by the WebAssembly engine.
+- `set()` throws `JS-004002` when two rows of a table have the same primary key, and does not load the table.
+  Before the duplicate rows were loaded, and a `delete` with `limit` could remove both.
+- `delete` removes the rows found, not every row with the same primary key.
 - **Breaking:** `update` returns `{ command: 'update', updated: { table: [ids] } }`, like `delete`, instead of
   `updated: [id]`.
 - **Breaking:** `update` no longer inserts: a primary key `0` or empty throws `JS-004032`, use `insert`. A primary

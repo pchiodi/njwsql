@@ -123,13 +123,16 @@ $JDB.set({
 | Column type | Values |
 |---|---|
 | `primary` | integer primary key (one per table, auto-incremented on insert) |
-| `int`, `number` | numbers |
-| `string` | strings |
-| `date`, `dateTime` | strings `Y-m-d` / `Y-m-d H:i:s`. Formatted on output with `formatDate.from` |
+| `int`, `number` | numbers; numeric text is converted (`"7"`, `"2,5"`); an empty value `''` is `NULL` |
+| `string` | strings; numbers are converted to text |
+| `date`, `dateTime` | strings `Y-m-d` / `Y-m-d H:i:s`, `''` for no date. Formatted on output with `formatDate.from` |
 | `json` | plain objects |
 
 The data is copied into the engine: later changes to the original arrays have no effect. Use `export()` to read
-the current data back.
+the current data back. The values are checked and converted to the type of their column, as by `insert`: a value
+of the wrong type throws an error and the table is not loaded. In `set()` the dates are in the saved format
+(`Y-m-d`, `Y-m-d H:i:s`, also `2026-1-5` or `2026-11-28T10:30`); `insert` and `update` also accept the
+`formatDate` format and `Date` objects.
 
 ### Querying: `query(q)`
 
@@ -188,8 +191,9 @@ $JDB.query({
 });
 ```
 
-Invalid queries throw an `Error` whose message starts with a code, e.g.
-`JS-004053 njwsqlService.queryFrom: Table "boook" not found!`. The texts are in `_cfg.lang.error`.
+Invalid queries throw an `Error` whose message starts with a code, then the function that found the problem
+(`njwsqlService.<function>` in the JavaScript wrapper, `wasm.<function>` in the WebAssembly engine), e.g.
+`JS-004053 wasm.addFromTable: Table "boook" not found!`. The texts are in `_cfg.lang.error`.
 
 ### Supported syntax
 
@@ -198,7 +202,7 @@ with differences, plans or does not plan, is in [docs/mysql-compatibility.md](do
 
 | Clause | Supported |
 |---|---|
-| `from` | `a, b` (cross join filtered by `where`), `a LEFT [OUTER] JOIN b ON …`, `a [INNER] JOIN b ON …`, up to 6 tables |
+| `from` | `a, b` (cross join filtered by `where`), `a LEFT [OUTER] JOIN b ON …`, `a [INNER] JOIN b ON …`, up to 61 tables (as in MySQL) |
 | `select` | `*`, `table.*`, `col`, `table.col`, `… AS alias`, `CONCAT(…)`, `COUNT(…)`, `COUNT(*)`, `SUM(…)`, `MAX(…)`, `MIN(…)` (numbers, also dates for `MAX` / `MIN`), `RAND()` |
 | `where` | `=` `<>` `!=` `>` `>=` `<` `<=`, `LIKE "%…%"`, `NOT LIKE`, `IN (1, 2, "a")` (strings in quotes), `NOT IN`, `value IN column` (comma-separated list in a column), `IS [NOT] NULL`, `AND`, `OR`, `NOT`, brackets |
 | `groupBy` | one or more columns or aliases. Aggregates without `groupBy` produce a single row |

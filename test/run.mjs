@@ -101,6 +101,29 @@ check('every error code is tested', () => {
 	assert.deepEqual(noText, [], 'codes without a text in _cfg.lang.error: ' + noText.join(', '));
 });
 
+// The function named in an error message exists: njwsqlService.<name> in src/njwsql.js, wasm.<name> in src/assembly/
+check('every error names a function that exists', () => {
+	const src = fs.readFileSync(path.join(ROOT, 'src/njwsql.js'), 'utf8');
+	const asm = fs.readdirSync(path.join(ROOT, 'src/assembly')).filter(f => f.endsWith('.ts'))
+		.map(f => fs.readFileSync(path.join(ROOT, 'src/assembly', f), 'utf8')).join('\n');
+	const jsFuncs = new Set([...src.matchAll(/^njwsqlService\.prototype\.(\w+) = function/gm)].map(m => m[1]));
+	const asFuncs = new Set([
+		...[...asm.matchAll(/\bfunction\s+(\w+)\s*\(/g)].map(m => m[1]),
+		...[...asm.matchAll(/^\t(?:private\s+|static\s+)?(\w+)\s*\([^)]*\)\s*:\s*[\w<>|\s]+\{/gm)].map(m => m[1]),
+		'abort',		// the abort import of AssemblyScript
+	]);
+	const missing = [];
+	for (const m of src.matchAll(/throwError\(\s*'([\w.]+)'/g)) {
+		const name = m[1];
+		const ok = name.startsWith('wasm.') ? asFuncs.has(name.slice(5)) : jsFuncs.has(name);
+		if (!ok) missing.push('njwsql.js: ' + name);
+	}
+	for (const m of asm.matchAll(/\bfail\(\s*'(\w+)'/g)) {
+		if (!asFuncs.has(m[1])) missing.push('assembly: ' + m[1]);
+	}
+	assert.deepEqual([...new Set(missing)], [], 'functions that do not exist: ' + missing.join(', '));
+});
+
 check('selectrow does not change the query object', () => {
 	const q = { command: 'selectrow', select: 'title', from: 'book', where: 'IDbook = 1' };
 	db.query(q);
@@ -147,6 +170,36 @@ check('query format: a hidden column is not in the result', () => {
 	assert.equal(errorCode((() => { try { db.query({ command: 'select', select: 'title', from: 'book', order: 'year', format: { year: { func: 'Date' } } }); } catch (e) { return e; } })()), 'JS-004060');
 });
 
+/////////////////////////////////////////////////////////////////////////////////////////////
+// set() converts the values to the type of the column, with the rules of insert
+check('set(): values converted to the type of the column', () => {
+	const d = createDb();
+	d.set({ formatDate: { from: { date: 'Y-m-d', dateTime: 'Y-m-d H:i:s' } }, db: { t: {
+		column: { id: { type: 'primary' }, s: { type: 'string' }, i: { type: 'int' }, n: { type: 'number' }, d: { type: 'date' }, dt: { type: 'dateTime' }, j: { type: 'json' } },
+		data: [
+			{ id: '1', s: 5, i: '7', n: '2,5', d: '2026-1-5', dt: '2026-11-28T10:30', j: { a: 1 } },
+			{ id: 2, s: 'x', i: '', n: '', d: '', dt: '2026-11-28', j: '' },
+		],
+	} } });
+	assert.deepEqual(normalize(d.export({ from: 't' }, false)).t.data, [
+		{ id: 1, s: '5', i: 7, n: 2.5, d: '2026-01-05', dt: '2026-11-28 10:30:00', j: { a: 1 } },
+		{ id: 2, s: 'x', i: null, n: null, d: '', dt: '2026-11-28 00:00:00', j: '' },
+	]);
+});
+check('set(): a text column with numbers is ordered as text', () => {
+	const d = createDb();
+	d.set({ db: { t: { column: { id: { type: 'primary' }, v: { type: 'string' } }, data: [{ id: 1, v: 'b' }, { id: 2, v: 5 }, { id: 3, v: 'a' }, { id: 4, v: 3 }, { id: 5, v: 'c' }] } } });
+	assert.deepEqual(normalize(queryData(d.query({ command: 'select', select: 'v', from: 't', order: 'v' }))).map(r => r.v), ['3', '5', 'a', 'b', 'c']);
+});
+check('an empty value in a numeric column is NULL: skipped by the aggregates', () => {
+	const d = createDb();
+	d.set({ db: { t: { column: { id: { type: 'primary' }, n: { type: 'int' } }, data: [{ id: 1, n: 5 }, { id: 2, n: 8 }, { id: 3, n: '' }] } } });
+	d.query({ command: 'insert', from: 't', data: { n: '' } });
+	d.query({ command: 'update', from: 't', data: { id: 2, n: '' } });
+	assert.deepEqual(normalize(queryData(d.query({ command: 'select', select: 'MIN(n) AS mn, MAX(n) AS mx, SUM(n) AS s, COUNT(n) AS c', from: 't' }))),
+		[{ mn: 5, mx: 5, s: 5, c: 1 }]);
+});
+
 check('export', () => {
 	const exp = db.export({ from: 'genre' }, false);
 	assert.equal(exp.genre.data.length, 11);
@@ -157,7 +210,7 @@ check('export', () => {
 // Debug phases: every P_... constant of src/assembly/debug.ts has its 'p' + value entry
 check('debug phases aligned with src/assembly/debug.ts', () => {
 	const src = fs.readFileSync(path.join(ROOT, 'src/assembly/debug.ts'), 'utf8');
-	const consts = [...src.matchAll(/export const (P_\w+) = (\d+);/g)].map(m => [m[1], Number(m[2])]);
+	const consts = [...src.matchAll(/export const (P_\w+)\s*=\s*(\d+);/g)].map(m => [m[1], Number(m[2])]);
 	assert.ok(consts.length > 0, 'no P_ constant found');
 	const phases = normalize(createDb()._cfg.lang.performance);
 	for (const [key, n] of consts) {

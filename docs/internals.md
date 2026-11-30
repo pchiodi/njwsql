@@ -38,11 +38,11 @@ exported function with its length, and reads the JSON answer from the output buf
 | Export | Input | Output |
 |---|---|---|
 | `tableSet` | `["name", [["col","type"],…], rowCount, [{row},…]]` | `{rows, pm}` |
-| `run` | `["select", select, from, where, groupBy, having, order, limit]` | `{cols, all, fmt, types, stats?, rows: [[…],…]}` |
+| `run` | `["select", select, from, fromMax, where, groupBy, having, order, limit]` | `{cols, all, fmt, types, stats?, rows: [[…],…]}` |
 | `run` | `["delete", from, where, order, limit]` | `{del: {table: [ids]}, n}` |
 | `run` | `["insert", from, [[["col", value],…],…]]` | `{ids, n, pm}` |
-| `run` | `["update", from, where, order, limit, [["table", [["col", value],…]],…]]` | `{upd: {table: [ids]}}` |
-| `run` | `["from", from, limit]` | `["table",…]` |
+| `run` | `["update", from, fromMax, where, order, limit, [["table", [["col", value],…]],…]]` | `{upd: {table: [ids]}}` |
+| `run` | `["from", from, fromMax]` | `["table",…]` |
 | `exportTable` | `"name"` | `{pm, data: [{row},…]}` |
 
 Errors: AssemblyScript has no `try/catch`. The module writes `[function, code, [arguments]]` to the output
@@ -117,7 +117,7 @@ All covered by `npm test` (the `[fix]` cases):
 19. `ORDER BY` on a column with `NULL` values: the comparison of `NULL` with a value was false both ways
     (`NULL` was taken as `0` but not equal to it), so the sort put `NULL` in a position that depended on the
     order of the rows. `NULL` is now the smallest value, as in MySQL: first with `ASC`, last with `DESC`, and
-    before the empty string (`cmpIdx` in `exec.ts`, used by the merge sort and by the top-K selection).
+    before the empty string (`sortCompare` in `exec.ts`, used by the merge sort and by the top-K selection).
 20. Quotes inside strings: a string ended at the first quote of the same kind, so `"a \"b\""` was cut and threw
     `JS-004083`; `bracketsBalanced` skipped only double-quoted strings (`txt = '(a'` threw `JS-004191`);
     `CONCAT` accepted only double-quoted strings. `quoteEnd` and `unquote` in `lexer.ts` read every string,
@@ -128,7 +128,8 @@ All covered by `npm test` (the `[fix]` cases):
 `INNER JOIN` / `JOIN … ON`, `LEFT OUTER JOIN`, `NOT LIKE`, `NOT IN`, `IS [NOT] NULL`, `NOT`, `!=`,
 single-quoted strings, case-insensitive keywords, `COUNT(*)`, `MIN` / `MAX` of `date` and `dateTime` columns
 (compared as `Y-m-d` text, empty values skipped, result formatted like the column: `Func.dateType` is added to
-`fmt` in the output of the module).
+`fmt` in the output of the module), `having`, the aliases of the select (of columns and of functions, not of
+aggregates) in `where`, which MySQL does not allow (`Query.resolveCondCol`).
 
 ## Behaviour differences
 
@@ -158,6 +159,11 @@ single-quoted strings, case-insensitive keywords, `COUNT(*)`, `MIN` / `MAX` of `
 - `value IN column` splits the value on commas only, with trim (`splitCommas`): it is data, not SQL, so quotes
   are plain characters. Unlike `FIND_IN_SET`, the items are trimmed.
 - Only the columns declared in `column` are read. Missing keys become `null`.
+- `set()` converts every value to the type of its column while reading it (`Column.valueCheck` in `table.ts`, with
+  the rules of `checkColValue` of the wrapper and the same error codes); dates are checked and normalized by
+  `dateNormalize` like `dateParse` of the wrapper, without the `formatDate` format and `Date` objects, which only
+  `insert` and `update` accept. The reference loaded the values as they were. An empty value in a numeric column
+  is `NULL` (in the reference `''`, counted as `0` by the aggregates).
 - Storage format: `{db: {table: {column, data}}}` under the key `njwsqlService-<name>`. As in the reference,
   it is written only after insert, update and delete.
 - `delete` returns `{table: [ids]}` with an array of IDs, instead of the `Set` of the reference.
@@ -185,6 +191,11 @@ error (`throwError` → `statsError`) records `error` and closes the measure at 
   module. `npm test` checks that every constant has its label. With `stats: false` no call is made. A phase
   is recorded only when the query has its clause: `query group by`, `query having`, `result having`,
   `result order`, `result limit` are missing from a query without `groupBy`, `having`, `order`, `limit`.
+  Each `parse…` method of `Query` records its own phase. `insert` and `update` show `query from` twice: the
+  wrapper first asks the module for the tables of `from` (to check the data), then runs the command.
+- Errors name the function that found them: `fail( 'resolveCol', … )` in the module becomes
+  `wasm.resolveCol`, `throwError( 'checkColValue', … )` in the wrapper `njwsqlService.checkColValue`. `npm test`
+  checks that every named function exists.
 - Statistics (possible, processed, found, returned rows) are counted by the module only with `stats: true`
   and stored in `result` of the select measure. With indexes the "processed" rows are fewer than in the
   reference.

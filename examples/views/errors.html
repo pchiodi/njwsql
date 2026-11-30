@@ -63,10 +63,12 @@
 				<section>
 					<p>
 						An invalid query, a wrong value or a wrong table definition throws an <code>Error</code>. Its message
-						always has the same shape: the code, the function that found the problem and a description.
+						always has the same shape: the code, the function that found the problem and a description. The function
+						is <code>njwsqlService.&lt;function&gt;</code> in the JavaScript wrapper and <code>wasm.&lt;function&gt;</code> in
+						the WebAssembly engine.
 					</p>
 					<textarea class="code">
-						JS-004053 njwsqlService.queryFrom: Table "boook" not found!
+						JS-004053 wasm.addFromTable: Table "boook" not found!
 					</textarea>
 					<p>
 						The code identifies the error, while the text is meant for people and may be improved: in your code,
@@ -100,7 +102,7 @@
 						<!-- Tables -->
 						<tr>
 							<td>JS-004000</td>
-							<td rowspan="2">Tables: set(), export(), debugTable()</td>
+							<td rowspan="3">Tables: set(), export(), debugTable()</td>
 							<td>Unknown type "…" for column "…"!</td>
 							<td>a column type that does not exist, such as <code>type: 'text'</code>. The types are <code>primary</code>, <code>int</code>, <code>number</code>, <code>string</code>, <code>date</code>, <code>dateTime</code>, <code>json</code></td>
 						</tr>
@@ -108,6 +110,11 @@
 							<td>JS-004001</td>
 							<td>Table name "…" is not valid!</td>
 							<td><code>export()</code> or <code>debugTable()</code> with a table that does not exist: <code>export({ from: 'boook' })</code></td>
+						</tr>
+						<tr>
+							<td>JS-004002</td>
+							<td>Duplicate primary key "…" in the data of table "…"!</td>
+							<td>two rows with the same primary key in the <code>data</code> of <code>set()</code>. No table is changed</td>
 						</tr>
 
 						<!-- Query object -->
@@ -136,14 +143,14 @@
 						<!-- FROM -->
 						<tr>
 							<td>JS-004050</td>
-							<td rowspan="4">from</td>
+							<td rowspan="5">from</td>
 							<td>FROM clause not found!</td>
 							<td><code>from</code> is empty or contains only spaces</td>
 						</tr>
 						<tr>
 							<td>JS-004051</td>
 							<td>Too many tables selected: … (limit …)!</td>
-							<td>more than 6 tables in <code>from</code></td>
+							<td>more tables in <code>from</code> than the limit: 61, as in MySQL; one for <code>insert</code> and <code>delete</code></td>
 						</tr>
 						<tr>
 							<td>JS-004053</td>
@@ -154,6 +161,11 @@
 							<td>JS-004055</td>
 							<td>Table "…" appears twice in FROM!</td>
 							<td>the same table twice: <code>from: 'book, book'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004056</td>
+							<td>LEFT JOIN of table "…" needs an ON condition!</td>
+							<td><code>book LEFT JOIN author</code> without <code>ON …</code>. A <code>JOIN</code> without <code>ON</code> is a cross join, as in MySQL</td>
 						</tr>
 
 						<!-- SELECT -->
@@ -186,7 +198,7 @@
 						<tr>
 							<td>JS-004070</td>
 							<td>Error in select function "…": …</td>
-							<td>a function on a column of the wrong type: <code>MIN(title)</code>, <code>SUM(birthDate)</code>. <code>SUM</code> needs a numeric column, <code>MIN</code> and <code>MAX</code> a numeric, <code>date</code> or <code>dateTime</code> column</td>
+							<td>a function on a column of the wrong type: <code>MIN(title)</code>, <code>SUM(birthDate)</code>. <code>SUM</code> needs a numeric column, <code>MIN</code> and <code>MAX</code> a numeric, <code>date</code> or <code>dateTime</code> column; <code>RAND</code> takes no arguments</td>
 						</tr>
 
 						<!-- WHERE and HAVING -->
@@ -229,7 +241,7 @@
 						<tr>
 							<td>JS-004152</td>
 							<td>IN parsing error: the value after IN must be a list of values in round brackets.</td>
-							<td><code>IDbook IN 5</code> instead of <code>IDbook IN (5)</code></td>
+							<td><code>IDbook IN 5</code> instead of <code>IDbook IN (5)</code>, values without a comma <code>IN (1 2)</code>, an empty list <code>IN ()</code></td>
 						</tr>
 						<tr>
 							<td>JS-004153</td>
@@ -245,9 +257,14 @@
 						<!-- ORDER, LIMIT and FORMAT -->
 						<tr>
 							<td>JS-004095</td>
-							<td rowspan="5">order, limit and format</td>
+							<td rowspan="6">group by, order, limit and format</td>
 							<td>Invalid order value "…"!</td>
 							<td>a direction other than <code>ASC</code> or <code>DESC</code>: <code>order: 'year UP'</code>, <code>'year DSC'</code>, or more words after the direction: <code>'year DESC foo'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004096</td>
+							<td>Aggregate "…" cannot be used in GROUP BY!</td>
+							<td>the alias of <code>COUNT</code>, <code>SUM</code>, <code>MIN</code> or <code>MAX</code> in <code>groupBy</code>: <code>COUNT(*) AS n</code> with <code>groupBy: 'n'</code>. The aggregates are computed on the groups</td>
 						</tr>
 						<tr>
 							<td>JS-004100</td>
@@ -257,7 +274,7 @@
 						<tr>
 							<td>JS-004101</td>
 							<td>Limit count "…" must be a positive integer!</td>
-							<td>a number of rows that is not a positive integer: <code>limit: 'ten'</code>, <code>1.5</code>, <code>0</code>, <code>-2</code>, <code>'2, 0'</code></td>
+							<td>a number of rows that is not a positive integer: <code>limit: 'ten'</code>, <code>1.5</code>, <code>0</code>, <code>-2</code>, <code>'+5'</code>, <code>'2, 0'</code>: only digits</td>
 						</tr>
 						<tr>
 							<td>JS-004102</td>
@@ -273,7 +290,7 @@
 						<!-- INSERT and UPDATE -->
 						<tr>
 							<td>JS-004030</td>
-							<td rowspan="13">insert and update</td>
+							<td rowspan="13">set, insert and update</td>
 							<td>Column "…" not found in table "…"!</td>
 							<td>checked inside the engine. With <code>query()</code> an unknown column gives JS-004061 first, so this one is not expected</td>
 						</tr>
@@ -315,12 +332,12 @@
 						<tr>
 							<td>JS-004122</td>
 							<td>Value "…" is not an integer in column "…"!</td>
-							<td>a value that is not an integer in an <code>int</code> column: <code>year: 'next year'</code></td>
+							<td>a value that is not an integer in an <code>int</code> or <code>primary</code> column: <code>year: 'next year'</code>, <code>1.5</code>. Also in the data of <code>set()</code></td>
 						</tr>
 						<tr>
 							<td>JS-004160</td>
 							<td>Value "…" is not a string in column "…"!</td>
-							<td>a value that cannot become a string in a <code>string</code> column, such as an object</td>
+							<td>a value that cannot become a string in a <code>string</code> column, such as an object or <code>true</code></td>
 						</tr>
 						<tr>
 							<td>JS-004162</td>
@@ -330,7 +347,7 @@
 						<tr>
 							<td>JS-004163</td>
 							<td>Value "…" is not a date in column "…"!</td>
-							<td>a date that does not exist or in another format: <code>birthDate: '31/02/1990'</code></td>
+							<td>a date that does not exist or in another format: <code>birthDate: '31/02/1990'</code>. In <code>set()</code> only <code>Y-m-d</code> [<code>H:i:s</code>]</td>
 						</tr>
 						<tr>
 							<td>JS-004164</td>

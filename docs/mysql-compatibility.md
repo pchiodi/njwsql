@@ -45,15 +45,15 @@ part of the tests of the build (`npm test`).
 | `DISTINCT` | 🗓 | today: `groupBy` on the same columns |
 | Literals in the select (`1 AS one`, `"x" AS s`) | 🗓 | today: `CONCAT("x") AS s` (the result is always text) |
 | Expressions in the select (`price * qty AS total`) | ✳️ | on the result only, with a custom format: see [the note](#functions-on-the-result-custom-formats) |
-| `FROM a, b` + `WHERE` | ✅ | up to 6 tables |
-| `[INNER] JOIN … ON` | ✅ | |
-| `LEFT [OUTER] JOIN … ON` | ✅ | |
+| `FROM a, b` + `WHERE` | ✅ | up to 61 tables, as in MySQL |
+| `[INNER] JOIN … ON` | ✅ | without `ON` it is a cross join, as in MySQL |
+| `LEFT [OUTER] JOIN … ON` | ✅ | `ON` is required (`JS-004056`) |
 | `RIGHT [OUTER] JOIN` | ❌ | swap the tables and use `LEFT JOIN` |
 | `CROSS JOIN` | 🗓 | today: `FROM a, b` |
 | `JOIN … USING (col)`, `NATURAL JOIN` | ❌ | `ON a.col = b.col` |
 | Table aliases (`book b`, `book AS b`) | 🗓 | needed for self-joins: today a table cannot appear twice in `from` |
 | `WHERE` | ✅ | see Operators. Unlike MySQL, an alias of the select can be used in `where`, except the aliases of the aggregates (use `having`) |
-| `GROUP BY` | ✅ | columns and aliases. Aggregates without `groupBy` return one row |
+| `GROUP BY` | ✅ | columns and aliases (not the aliases of the aggregates, `JS-004096`). Aggregates without `groupBy` return one row |
 | `GROUP BY … WITH ROLLUP` | ❌ | |
 | `HAVING` | ✅ | `having`. `where` cannot use the aliases of the aggregates (error `JS-004084`) |
 | `ORDER BY col [ASC\|DESC]` | ✅ | columns, aliases, columns not in the select. Stable sort, `NULL` first with `ASC` |

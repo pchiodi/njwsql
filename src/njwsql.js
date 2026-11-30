@@ -62,7 +62,7 @@ var njwsqlService = function(){
 							}
 				},
 				'from': {
-						'max': 6
+						'max': 61		// highest number of tables in from (61 as in MySQL)
 				},
 				'format': {
 							'date': {
@@ -112,6 +112,7 @@ var njwsqlService = function(){
 						'error': {
 									'JS-004000': 'Unknown type "#0#" for column "#1#.#2#"!',
 									'JS-004001': 'Table name "#0#" is not valid!',
+									'JS-004002': 'Duplicate primary key "#0#" in the data of table "#1#"!',
 									'JS-004010': 'Query key "#0#" is not a valid parameter!',
 									'JS-004011': 'Type "#0#" of key "#1#" is not valid (valid types: "#2#")!',
 									'JS-004012': 'Unknown command "#0#" (available commands: "#1#")!',
@@ -128,6 +129,7 @@ var njwsqlService = function(){
 									'JS-004051': 'Too many tables selected: #0# (limit #1#)!',
 									'JS-004053': 'Table "#0#" not found!',
 									'JS-004055': 'Table "#0#" appears twice in FROM!',
+									'JS-004056': 'LEFT JOIN of table "#0#" needs an ON condition!',
 									'JS-004060': 'No valid data found for column "#0#"!',
 									'JS-004061': 'Column "#0#" not found in any table!',
 									'JS-004063': 'Column "#0#" needs the table name: the name is ambiguous between "#1#".',
@@ -142,6 +144,7 @@ var njwsqlService = function(){
 									'JS-004089': 'Malformed value "#0#"!',
 
 									'JS-004095': 'Invalid order value "#0#"!',
+									'JS-004096': 'Aggregate "#0#" cannot be used in GROUP BY!',
 
 									'JS-004100': 'Limit "#0#" can have at most two arguments separated by a comma!',
 									'JS-004101': 'Limit count "#0#" must be a positive integer!',
@@ -202,7 +205,7 @@ njwsqlService.prototype.wasmInit = function(){
 		'env': {
 				'abort': ( msg, file, line, col ) => {
 					///////////////////////////////
-					this.throwError('abort', 'JS-004180', [ this.wasmString(msg), this.wasmString(file), line, col ]); 
+					this.throwError('wasm.abort', 'JS-004180', [ this.wasmString(msg), this.wasmString(file), line, col ]); 
 
 				},
 				'jsqlThrow': ( len ) => {
@@ -347,7 +350,7 @@ njwsqlService.prototype.tableSet = function( tableName, column, data ){
 			primaryKey = String(key);
 		} else if( !this._cfg.column.type[col.type] ){
 			/////////////////////////////// Unknown type "#0#" for column "#1#.#2#"!
-			this.throwError('type', 'JS-004000', [col.type, tableName, key]);
+			this.throwError('tableSet', 'JS-004000', [col.type, tableName, key]);
 		}
 		///////////////////////////////
 		cfgColumn[key] = Object.assign( {}, col, this._cfg.column.type[col.type] );
@@ -488,6 +491,7 @@ njwsqlService.prototype.commandSelect = function( query ){
 											'select',
 											this.queryStr( query.select ),
 											this.queryStr( query.from ),
+											this._cfg.from.max,
 											this.queryStr( query.where ),
 											this.queryStr( query.groupBy ),
 											this.queryStr( query.having ),
@@ -615,6 +619,7 @@ njwsqlService.prototype.commandUpdate = function( query ){
 	const result = this.wasmCall( 'run', [
 											'update',
 											String(query.from),
+											this._cfg.from.max,
 											where,
 											this.queryStr( query.order ),
 											this.queryStr( query.limit ),
@@ -642,7 +647,7 @@ njwsqlService.prototype.dataRowCheck = function( tableName, row ){
 	///////////////////////////////
 	if( this.isObject(row)===false ){
 		/////////////////////////////// Type "#0#" of key "#1#" is not valid (valid types: "#2#")!
-		this.throwError('data', 'JS-004011', [Array.isArray(row) ? 'array' : typeof row, 'data', 'object']);
+		this.throwError('dataRowCheck', 'JS-004011', [Array.isArray(row) ? 'array' : typeof row, 'data', 'object']);
 	}
 	///////////////////////////////
 	for( let key in row ){
@@ -651,7 +656,7 @@ njwsqlService.prototype.dataRowCheck = function( tableName, row ){
 		///////////////////////////////
 		if( !col ){
 			/////////////////////////////// Column "#0#" not found in any table!
-			this.throwError('selectColDataTable', 'JS-004061', [key]);
+			this.throwError('dataRowCheck', 'JS-004061', [key]);
 		}
 		///////////////////////////////
 		if( col.type=='primary' ){
@@ -683,7 +688,7 @@ njwsqlService.prototype.dataPrimaryValue = function( tableName, primary ){
 	const id = Number(value);
 	if( Number.isInteger(id)===false || id<0 ){
 		/////////////////////////////// Value "#0#" is not an integer in column "#1#.#2#"!
-		this.throwError('checkColInt', 'JS-004122', [value, tableName, primary.key]);
+		this.throwError('dataPrimaryValue', 'JS-004122', [value, tableName, primary.key]);
 	}
 	///////////////////////////////
 	return id;
@@ -785,9 +790,9 @@ njwsqlService.prototype.rowsBuild = function( result, query ){
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 njwsqlService.prototype.checkColValue = function( tableName, key, col, value ){
-	///////////////////////////////
+	/////////////////////////////// Empty value: NULL in a numeric column (as in SQL), '' in the others
 	if( value==='' ){
-		return value;
+		return (col.func=='Int' || col.func=='Number') ? null : value;
 	}
 	///////////////////////////////
 	switch( col.func ){
@@ -795,7 +800,7 @@ njwsqlService.prototype.checkColValue = function( tableName, key, col, value ){
 			const checkValue = String(value);
 			if( checkValue!=value ){
 				/////////////////////////////// Value "#0#" is not a string in column "#1#.#2#"!
-				this.throwError('checkColString', 'JS-004160', [value, tableName, key]);
+				this.throwError('checkColValue', 'JS-004160', [value, tableName, key]);
 			}
 			return checkValue;
 		}
@@ -803,7 +808,7 @@ njwsqlService.prototype.checkColValue = function( tableName, key, col, value ){
 			const checkValue = this.toInt(value);
 			if( checkValue!=value ){
 				/////////////////////////////// Value "#0#" is not an integer in column "#1#.#2#"!
-				this.throwError('checkColInt', 'JS-004122', [value, tableName, key]);
+				this.throwError('checkColValue', 'JS-004122', [value, tableName, key]);
 			}
 			return checkValue;
 		}
@@ -811,7 +816,7 @@ njwsqlService.prototype.checkColValue = function( tableName, key, col, value ){
 			const checkValue = this.toNumber(value);
 			if( checkValue!=value ){
 				/////////////////////////////// Value "#0#" is not a number in column "#1#.#2#"!
-				this.throwError('checkColNumber', 'JS-004162', [value, tableName, key]);
+				this.throwError('checkColValue', 'JS-004162', [value, tableName, key]);
 			}
 			return checkValue;
 		}
@@ -821,14 +826,14 @@ njwsqlService.prototype.checkColValue = function( tableName, key, col, value ){
 			const parts = this.dateParse( value, type );
 			if( parts===false ){
 				/////////////////////////////// Value "#0#" is not a date in column "#1#.#2#"!
-				this.throwError('checkColDate', 'JS-004163', [value, tableName, key]);
+				this.throwError('checkColValue', 'JS-004163', [value, tableName, key]);
 			}
 			return this.dateFormat( parts, this._cfg.format.date.to[type] );
 		}
 		case 'Json': {
 			if( value===null || typeof value!=='object' || value.constructor!==Object ){
 				/////////////////////////////// Value "#0#" is not a valid json object in column "#1#.#2#"!
-				this.throwError('checkColJson', 'JS-004164', [value, tableName, key]);
+				this.throwError('checkColValue', 'JS-004164', [value, tableName, key]);
 			}
 			return value;
 		}
@@ -1017,7 +1022,9 @@ njwsqlService.prototype.throwError = function( func, errorCode, replace=false ){
 					'message': error
 	});
 	///////////////////////////////
-	throw new Error( errorCode + ' njwsqlService.' + func + ': ' + error );
+	/////////////////////////////// Errors of the WASM module: "wasm.<function>"
+	const where = func.startsWith('wasm.') ? func : 'njwsqlService.' + func;
+	throw new Error( errorCode + ' ' + where + ': ' + error );
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
