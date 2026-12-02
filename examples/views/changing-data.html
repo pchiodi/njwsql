@@ -77,7 +77,8 @@
 					<p>
 						<code>insert</code> adds one row (<code>data</code> is an object) or more rows (an array) to a table,
 						and returns the IDs of the new rows. The primary key is automatic, the next value; an explicit key is
-						used if no row has it. The columns that are not given are empty.
+						used if no row has it. The columns that are not given are <code>NULL</code>, as in <code>set()</code>:
+						find them with <code>IS NULL</code>.
 					</p>
 					<textarea class="code">
 						$JDB.query({ command: 'insert', from: 'book', data: { title: 'New', year: 2026 } });       // inserted: [1001]
@@ -143,8 +144,10 @@
 					</h2>
 					<p>
 						The changes live in memory: here they last until you reload the page or press <b>Reset data</b>. With
-						<code>storage: true</code> in <code>set()</code> they are also saved in <code>localStorage</code> and
-						loaded again by the next <code>set()</code>. <code>export()</code> gives back the current data of the
+						<code>storage: { type: 'web', mode: 'local' }</code> in <code>set()</code> they are also saved in
+						<code>localStorage</code> (<code>mode: 'session'</code>: <code>sessionStorage</code>) and loaded again by
+						the next <code>set()</code>; with <code>type: 'handle'</code> your own <code>get</code>, <code>set</code>
+						and <code>remove</code> functions save them where you want. <code>export()</code> gives back the current data of the
 						tables, ready to be saved elsewhere.
 					</p>
 					<p>

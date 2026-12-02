@@ -9,6 +9,14 @@
   "bugs": {
     "url": "https://github.com/pchiodi/njwsql/issues"
   },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "llms.txt"
+  ],
   "main": "dist/njwsql.cjs",
   "module": "dist/njwsql.mjs",
   "exports": {

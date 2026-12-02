@@ -54,7 +54,7 @@ Many front-end applications keep data on the client (catalogues, offline apps, d
 small admin tools) and end up with hand-written chains of `filter`, `map`, `reduce` and nested loops
 for every join and grouping. NJWsql replaces them with one declarative query, and runs it fast:
 
-- **One file, no dependencies**: `dist/njwsql.min.js` (122 KB, 36 KB with brotli). The WebAssembly module is
+- **One file, no dependencies**: `dist/njwsql.min.js` (less than 150 KB, about 40 KB with brotli). The WebAssembly module is
   embedded and instantiated synchronously, so `new njwsqlService()` works as soon as the script has run.
 - **Fast**: queries are compiled once into an execution plan, data is stored in columns inside the
   WebAssembly module, and joins and equality filters use hash indexes. See [Performance](#performance).
@@ -71,7 +71,8 @@ up a database server:
 - **Catalogues, product lists and search pages**: filters, sorting and pagination (`limit: '20, 10'`) on the
   client, while the user types.
 - **Offline-first apps and PWAs**: the data stays on the device and the queries keep working without a
-  network; with `storage: true` the tables are saved in `localStorage` and reloaded at the next visit.
+  network; with `storage: { type: 'web', mode: 'local' }` the tables are saved in `localStorage` and reloaded
+  at the next visit.
 - **Admin tools and back offices**: build the screens before the back end exists, with queries that read like
   the MySQL ones you will write later (see the [MySQL compatibility](docs/mysql-compatibility.md)).
 - **Fast prototyping**: put some JSON in a page and you have a working data layer
@@ -128,15 +129,15 @@ import njwsqlService from 'njwsql';            // or: import { njwsqlService } f
 const db = new njwsqlService();
 ```
 
-In Node the engine works the same way. The `storage` option needs `localStorage`, which Node does not have:
-there it does nothing.
+In Node the engine works the same way. To save the tables there, use `storage` with `type: 'handle'` (see
+[Saving the tables](#saving-the-tables-storage)): `type: 'web'` needs the browser.
 
 ### Defining tables: `set(config)`
 
 ```js
 $JDB.set({
-	name: 'library',                  // used as localStorage key when storage is on
-	storage: false,                   // true: changes are saved in localStorage and reloaded by set()
+	name: 'library',                  // storage key: 'njwsqlService-library'
+	storage: false,                   // or an object with a type: see Saving the tables
 	reset: false,                     // true: drop all tables (and the saved copy) before loading
 	formatDate: { from: { date: 'd/m/Y', dateTime: 'd/m/Y H:i' } },   // output format of date columns
 	debug: false,                     // true: logs in the console. A function: receives the logs (see Debug)
@@ -163,6 +164,41 @@ the current data back. The values are checked and converted to the type of their
 of the wrong type throws an error and the table is not loaded. In `set()` the dates are in the saved format
 (`Y-m-d`, `Y-m-d H:i:s`, also `2026-1-5` or `2026-11-28T10:30`); `insert` and `update` also accept the
 `formatDate` format and `Date` objects.
+
+### Saving the tables: `storage`
+
+With `storage` the tables are saved after every `insert`, `update` and `delete`, and the next `set()` loads the
+saved copy instead of `db`. `reset: true` removes the saved copy. The key is `'njwsqlService-' + name`.
+
+| `storage` | Saves in |
+|---|---|
+| `false` (default) | nothing: the data lives only in memory |
+| `{ type: 'web', mode: 'local' }` | `localStorage` of the browser |
+| `{ type: 'web', mode: 'session' }` | `sessionStorage` of the browser |
+| `{ type: 'handle', get, set, remove }` | your own functions: a file, IndexedDB, a server… |
+
+With `type: 'handle'` the three functions are called synchronously with the storage key: `get(key)` returns the
+saved object (`{ db: {...} }`) or `null`, `set(key, data)` saves it, `remove(key)` deletes it. A function can
+start an asynchronous job and return at once: for example in Node, saving to a file.
+
+```js
+import fs from 'node:fs';
+
+db.set({
+	name: 'library',
+	storage: {
+		type: 'handle',
+		get: (key) => fs.existsSync(key + '.json') ? JSON.parse(fs.readFileSync(key + '.json', 'utf8')) : null,
+		set: (key, data) => fs.writeFileSync(key + '.json', JSON.stringify(data)),
+		remove: (key) => fs.rmSync(key + '.json', { force: true }),
+	},
+	db: { /* tables used the first time */ },
+});
+```
+
+`set()` checks `storage` at once (`JS-004020`, `JS-004021` in Node with `type: 'web'`). If the browser refuses
+to save, for example because the quota of about 5 MB is full, the query throws `JS-004022`: its change is done in
+memory but not saved.
 
 ### Querying: `query(q)`
 
@@ -193,7 +229,8 @@ $JDB.query({ command: 'delete', from: 'loan', where: 'returned = ""', limit: 10 
 ```
 
 - **insert**: a primary key `0`, empty or missing is automatic; an explicit key is used if it is free
-  (`JS-004035` if it exists). Columns that are not given are empty.
+  (`JS-004035` if it exists). Columns that are not given are `NULL`, as in `set()`: find them with `IS NULL`
+  (`returned = ""` finds only the empty strings).
 - **update**: the primary key cannot be changed. In `data` it is a shortcut for `where` (`IDbook: 3` =
   `where: 'IDbook = 3'`): not together with `where` (`JS-004033`), not `0` (`JS-004032`: use `insert`).
   With more tables `data` is grouped by table, `order` and `limit` cannot be used, a row found more than once
@@ -288,7 +325,7 @@ Trade-offs:
 
 - `set()` is slower, because the data is serialized and copied into the engine (the JavaScript version only
   keeps a reference). You pay it once, when loading.
-- The file is larger: 38 KB instead of 8 KB (minified, brotli).
+- The file is larger: about 40 KB instead of 8 KB (minified, brotli).
 - On tiny tables both engines are equally fast. The difference shows up from a few thousand rows, and with joins.
 
 How it works is described in [docs/internals.md](docs/internals.md).
@@ -330,6 +367,20 @@ columns, types, the last value of the primary key and the number of rows. It ret
 `{title, data}` and, with debug on and `log` true, logs each one as `{type: 'table', title, data}`.
 Example: `debugTable(['book', 'loan'], false)`.
 
+## Using NJWsql with an AI assistant
+
+[`skills/njwsql/`](skills/njwsql/SKILL.md) is an [Agent Skill](https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview):
+instructions that help an AI assistant write correct code with NJWsql (queries as objects, the differences from
+MySQL, the error codes). It is included in the npm package. To use it with Claude Code, copy the folder into the
+skills of your project:
+
+```sh
+mkdir -p .claude/skills && cp -r node_modules/njwsql/skills/njwsql .claude/skills/
+```
+
+The files are plain Markdown, so they also work as a quick reference for people. [`llms.txt`](llms.txt) is a
+short summary of the project for AI tools.
+
 ## Browser support
 
 Any browser with WebAssembly, `TextEncoder` and ES2018: current Chrome, Edge, Firefox and Safari. Node 18 or later.
@@ -350,6 +401,7 @@ src/njwsql.js    JavaScript wrapper: public API, validation, dates, storage, deb
 test/            test cases, expected results, test data
 examples/        interactive demo and its database
 docs/            internals
+skills/njwsql/   Agent Skill for AI assistants (checked by npm test against the error codes)
 ```
 
 ## Contributing

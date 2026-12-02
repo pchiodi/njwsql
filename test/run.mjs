@@ -101,6 +101,24 @@ check('every error code is tested', () => {
 	assert.deepEqual(noText, [], 'codes without a text in _cfg.lang.error: ' + noText.join(', '));
 });
 
+// The AI skill (skills/njwsql/) is aligned with the error codes: every code it cites exists, and every code of
+// _cfg.lang.error is in reference/errors.md with the same message
+check('the AI skill cites only existing error codes and lists all of them', () => {
+	const dir = path.join(ROOT, 'skills/njwsql');
+	const files = ['SKILL.md', ...fs.readdirSync(path.join(dir, 'reference')).map(f => 'reference/' + f)];
+	const texts = normalize(createDb()._cfg.lang.error);
+	const cited = new Set(files.flatMap(f => fs.readFileSync(path.join(dir, f), 'utf8').match(/JS-\d{6}/g) || []));
+	const unknown = [...cited].filter(c => !texts[c]).sort();
+	assert.deepEqual(unknown, [], 'codes in the skill that do not exist: ' + unknown.join(', '));
+	/////////////////////////////// reference/errors.md: one row per code, message as in _cfg.lang.error ("#n#" = "…")
+	const rows = new Map([...fs.readFileSync(path.join(dir, 'reference/errors.md'), 'utf8')
+		.matchAll(/^\| (JS-\d{6}) \| (.*?) \|/gm)].map(m => [m[1], m[2]]));
+	const missing = Object.keys(texts).filter(c => !rows.has(c)).sort();
+	assert.deepEqual(missing, [], 'codes missing in skills/njwsql/reference/errors.md: ' + missing.join(', '));
+	const changed = Object.keys(texts).filter(c => rows.has(c) && rows.get(c) !== texts[c].replace(/#\d+#/g, '…')).sort();
+	assert.deepEqual(changed, [], 'messages different in skills/njwsql/reference/errors.md: ' + changed.join(', '));
+});
+
 // The function named in an error message exists: njwsqlService.<name> in src/njwsql.js, wasm.<name> in src/assembly/
 check('every error names a function that exists', () => {
 	const src = fs.readFileSync(path.join(ROOT, 'src/njwsql.js'), 'utf8');
@@ -287,7 +305,7 @@ check('stats: an inner call is part of the outer measure', () => {
 	const localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
 	const logs = [];
 	const d = createDb({ localStorage });
-	d.set({ ...testDbConfig(), storage: true, stats: true, debug: (e) => logs.push(e) });
+	d.set({ ...testDbConfig(), storage: { type: 'web', mode: 'local' }, stats: true, debug: (e) => logs.push(e) });
 	logs.length = 0;
 	d.query({ command: 'update', from: 'book', data: { IDbook: 1, price: 10 } });	// saves with export()
 	assert.equal(logs.length, 1);
@@ -297,6 +315,46 @@ check('stats: an inner call is part of the outer measure', () => {
 	assert.equal(logs.length, 2);
 	assert.equal(logs[1].func, 'reset -> set');
 	assert.equal(d.debugStats(false).run, false);
+});
+check('storage web: local and session save, reload and reset', () => {
+	for (const mode of ['local', 'session']) {
+		const store = {};
+		const webStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+		const globals = { [mode + 'Storage']: webStorage };
+		const storage = { type: 'web', mode };
+		const d = createDb(globals);
+		d.set({ ...testDbConfig(), name: 'web', storage });
+		assert.deepEqual(Object.keys(store), [], mode + ': set() does not save');
+		d.query({ command: 'update', from: 'book', data: { IDbook: 1, price: 10 } });
+		assert.equal(JSON.parse(store['njwsqlService-web']).db.book.data[0].price, 10, mode + ': saved after update');
+		const d2 = createDb(globals);
+		d2.set({ ...testDbConfig(), name: 'web', storage });	// the saved copy wins over db
+		assert.equal(queryData(d2.query({ command: 'selectrow', select: 'price', from: 'book', where: 'IDbook = 1' })).price, 10, mode + ': reloaded');
+		d2.reset({ ...testDbConfig(), name: 'web', storage });
+		assert.deepEqual(Object.keys(store), [], mode + ': reset removes the saved copy');
+	}
+});
+check('storage handle: get, set and remove receive the storage key', () => {
+	const store = {};
+	const calls = [];
+	const storage = {
+		type: 'handle',
+		get: (k) => { calls.push('get ' + k); return store[k]; },
+		set: (k, v) => { calls.push('set ' + k); store[k] = structuredClone(v); },
+		remove: (k) => { calls.push('remove ' + k); delete store[k]; },
+	};
+	const d = createDb();
+	d.set({ ...testDbConfig(), name: 'h', storage });
+	d.query({ command: 'insert', from: 'genre', data: { name: 'Saga' } });
+	d.query({ command: 'delete', from: 'genre', where: 'name = "Saga"' });
+	assert.deepEqual(calls, ['get njwsqlService-h', 'set njwsqlService-h', 'set njwsqlService-h']);
+	assert.ok(store['njwsqlService-h'].db.book);
+	const d2 = createDb();
+	d2.set({ name: 'h', storage });		// no db: the tables come from the handle
+	assert.equal(Object.keys(d2.DB).length, Object.keys(testDbConfig().db).length);
+	d2.reset({ name: 'h', storage, db: {} });
+	assert.equal(calls.at(-1), 'remove njwsqlService-h');
+	assert.equal(store['njwsqlService-h'], undefined);
 });
 check('stats: an error closes the measure', () => {
 	const d = createDb();

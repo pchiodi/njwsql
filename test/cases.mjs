@@ -220,6 +220,23 @@ export const ERRORS = [
 	['set() with an array in a json column', (db) => db.set({ db: { t: { column: { id: { type: 'primary' }, x: { type: 'json' } }, data: [{ id: 1, x: [1, 2] }] } } }), 'JS-004164'],
 	['export of a missing table', (db) => db.export({ from: 'nope' }), 'JS-004001'],
 	['debugTable of a missing table', (db) => { db.set({ debug: () => {} }); db.debugTable(['nope']); }, 'JS-004001'],
+	['query() with an SQL string', (db) => db.query('SELECT * FROM book'), 'JS-004009'],
+	['query() with null', (db) => db.query(null), 'JS-004009'],
+	['query() without arguments', (db) => db.query(), 'JS-004009'],
+	['query() with an array', (db) => db.query([{ command: 'select', select: '*', from: 'book' }]), 'JS-004009'],
+	['storage: true (an object with type is required)', (db) => db.set({ storage: true }), 'JS-004020'],
+	['storage without type', (db) => db.set({ storage: {} }), 'JS-004020'],
+	['storage with an unknown type', (db) => db.set({ storage: { type: 'file' } }), 'JS-004020'],
+	['storage web with an unknown mode', (db) => db.set({ storage: { type: 'web', mode: 'disk' } }), 'JS-004020'],
+	['storage handle without remove', (db) => db.set({ storage: { type: 'handle', get: () => null, set: () => {} } }), 'JS-004020'],
+	// the test environment has localStorage but not sessionStorage
+	['storage web not available', (db) => db.set({ storage: { type: 'web', mode: 'session' } }), 'JS-004021'],
+	['storage web full', (db) => {
+		const g = db.constructor.constructor('return this')();		// global object of the database realm
+		g.localStorage = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem: () => {} };
+		db.set({ storage: { type: 'web', mode: 'local' } });
+		db.query({ command: 'update', from: 'book', data: { IDbook: 1, price: 10 } });
+	}, 'JS-004022'],
 	['update of a missing column (module)', (db) => db.wasmCall('run', ['update', 'book', 61, null, null, null, [['book', [['nope', 1]]]]]), 'JS-004030'],
 	['delete on a table without a primary key', (db) => { db.set({ db: { t: { column: { x: { type: 'int' } }, data: [] } } }); db.query({ command: 'delete', from: 't' }); }, 'JS-004031'],
 	['update with a primary key of 0', { command: 'update', from: 'book', data: { IDbook: 0, title: 'x' } }, 'JS-004032'],
@@ -283,7 +300,14 @@ export const WRITE = [
 	['insert of several rows, with a free explicit key', [
 		{ command: 'insert', from: 'genre', data: [{ name: 'A' }, { IDgen: 20, name: 'B' }, { name: 'C' }] },
 		sel('IDgen, name, css', 'genre', 'IDgen > 10', 'IDgen'),
-	], [[11, 20, 21], [{ IDgen: 11, name: 'A', css: '' }, { IDgen: 20, name: 'B', css: '' }, { IDgen: 21, name: 'C', css: '' }]]],
+	], [[11, 20, 21], [{ IDgen: 11, name: 'A', css: null }, { IDgen: 20, name: 'B', css: null }, { IDgen: 21, name: 'C', css: null }]]],
+	['insert: the columns not given are NULL, as in set() (every type)', [
+		{ command: 'insert', from: 'loan', data: { bookID: 1 } },
+		sel('IDloan', 'loan', 'memID IS NULL AND dateFrom IS NULL AND returned IS NULL AND fine IS NULL'),
+		sel('COUNT(*) AS n', 'loan', 'IDloan = 17 AND (fine < 1 OR memID < 1 OR returned = "")'),
+		{ command: 'insert', from: 'member', data: { name: 'X' } },
+		sel('IDmem', 'member', 'surname IS NULL AND email IS NULL AND birthDate IS NULL AND registered IS NULL AND newsletter IS NULL'),
+	], [[17], [{ IDloan: 17 }], [{ n: 0 }], [13], [{ IDmem: 13 }]]],
 	['insert: an existing key writes no row (all or nothing)', [
 		{ command: 'insert', from: 'genre', data: [{ name: 'A' }, { IDgen: 3, name: 'B' }] },
 		sel('COUNT(*) AS n', 'genre'),

@@ -113,10 +113,15 @@ var njwsqlService = function(){
 									'JS-004000': 'Unknown type "#0#" for column "#1#.#2#"!',
 									'JS-004001': 'Table name "#0#" is not valid!',
 									'JS-004002': 'Duplicate primary key "#0#" in the data of table "#1#"!',
+
+									'JS-004009': 'Query type "#0#" is not valid: the only type allowed is "object"!',
 									'JS-004010': 'Query key "#0#" is not a valid parameter!',
 									'JS-004011': 'Type "#0#" of key "#1#" is not valid (valid types: "#2#")!',
 									'JS-004012': 'Unknown command "#0#" (available commands: "#1#")!',
 									'JS-004013': 'Missing parameter "#0#" required by command "#1#"!',
+									'JS-004020': 'Storage option "#0#" is not valid!',
+									'JS-004021': 'Storage "#0#" is not available in this environment!',
+									'JS-004022': 'Storage "#0#" is full: the changes are only in memory!',
 									'JS-004030': 'Column "#0#" not found in table "#1#"!',
 									'JS-004031': 'The primary key of table "#0#" is required to run the query!',
 									'JS-004032': 'Primary key "#0#" is 0 or empty: use the insert command to add a row!',
@@ -293,8 +298,8 @@ njwsqlService.prototype.set = function( v ){
 		this._cfg.name = 'njwsqlService-' + String(v.name);
 	}
 	///////////////////////////////
-	if( v['storage']===false || v['storage']===true ){
-		this._cfg.storage = v.storage;
+	if( v['storage']!==undefined ){
+		this._cfg.storage = this.storageCfg( v.storage );
 	}
 	///////////////////////////////
 	if( v['reset']===true ){
@@ -307,7 +312,7 @@ njwsqlService.prototype.set = function( v ){
 	///////////////////////////////
 	let db = v.db || {};
 	///////////////////////////////
-	if( this._cfg.storage===true && reset===false ){
+	if( this._cfg.storage!==false && reset===false ){
 		///////////////////////////////
 		const storage = this.storageGet();
 		///////////////////////////////
@@ -320,7 +325,7 @@ njwsqlService.prototype.set = function( v ){
 		this.DB = {};
 		this._wasm.dbReset();
 		///////////////////////////////
-		if( this._cfg.storage===true ){
+		if( this._cfg.storage!==false ){
 			this.storageRemove();
 		}
 		///////////////////////////////
@@ -429,6 +434,13 @@ njwsqlService.prototype.export = function( query={}, stringify=true ){
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 njwsqlService.prototype.query = function( query ){
+	///////////////////////////////
+	if( query===null || Array.isArray(query) || typeof query!=='object' ){
+		///////////////////////////////
+		this.statsStart( 'query', query );
+		/////////////////////////////// Query type "#0#" is not valid: the only type allowed is "object"!
+		this.throwError('query', 'JS-004009', [query===null ? 'null' : Array.isArray(query) ? 'array' : typeof query]);
+	}
 	///////////////////////////////
 	this.statsStart( query.command, query );
 	///////////////////////////////
@@ -963,9 +975,81 @@ njwsqlService.prototype.dateFormat = function( p, pattern ){
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Checks the storage option of set() and returns the configuration to keep in _cfg.storage.
+ * false: no storage. {type:'web', mode:'local'|'session'}: localStorage / sessionStorage of the browser.
+ * {type:'handle', get, set, remove}: synchronous functions of the user, called with the storage key.
+ * @param {Boolean|Object} storage
+ * @return {Boolean|Object}
+*/
+njwsqlService.prototype.storageCfg = function( storage ){
+	///////////////////////////////
+	if( storage===false ){
+		return false;
+	}
+	///////////////////////////////
+	if( storage===null || typeof storage!=='object' ){
+		/////////////////////////////// Storage option "#0#" is not valid!
+		this.throwError('storageCfg', 'JS-004020', ['storage']);
+	}
+	///////////////////////////////
+	if( storage.type==='web' ){
+		///////////////////////////////
+		if( storage.mode!=='local' && storage.mode!=='session' ){
+			/////////////////////////////// Storage option "#0#" is not valid!
+			this.throwError('storageCfg', 'JS-004020', ['mode']);
+		}
+		///////////////////////////////
+		if( this.storageWeb( storage.mode )===false ){
+			/////////////////////////////// Storage "#0#" is not available in this environment!
+			this.throwError('storageCfg', 'JS-004021', [storage.mode + 'Storage']);
+		}
+		///////////////////////////////
+		return {'type': 'web', 'mode': storage.mode};
+		///////////////////////////////
+	} else if( storage.type==='handle' ){
+		///////////////////////////////
+		const funcs = ['get', 'set', 'remove'];
+		for( let i=0, ti=funcs.length; i<ti; i++ ){
+			///////////////////////////////
+			if( typeof storage[funcs[i]]!=='function' ){
+				/////////////////////////////// Storage option "#0#" is not valid!
+				this.throwError('storageCfg', 'JS-004020', [funcs[i]]);
+			}
+		}
+		///////////////////////////////
+		return {'type': 'handle', 'get': storage.get, 'set': storage.set, 'remove': storage.remove};
+	}
+	/////////////////////////////// Storage option "#0#" is not valid!
+	this.throwError('storageCfg', 'JS-004020', ['type']);
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Returns the Web Storage of the browser for the mode, or false if the environment does not have it
+ * (Node, or storage blocked by the browser).
+ * @param {String} mode 'local' or 'session'
+ * @return {Object|Boolean}
+*/
+njwsqlService.prototype.storageWeb = function( mode ){
+	///////////////////////////////
+	try {
+		const store = globalThis[mode + 'Storage'];
+		if( store ){
+			return store;
+		}
+	} catch( err ){}
+	///////////////////////////////
+	return false;
+	///////////////////////////////
+};
+/////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Saves all the tables in the storage, after insert, update and delete.
+*/
 njwsqlService.prototype.storageUpdate = function(){
 	///////////////////////////////
-	if( this._cfg.storage===true ){
+	if( this._cfg.storage!==false ){
 		///////////////////////////////
 		this.storageSet( {'db': this.export({}, false)} );
 		this.statsAdd( 'storage update' );
@@ -973,28 +1057,67 @@ njwsqlService.prototype.storageUpdate = function(){
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Reads the saved data from the storage.
+ * @return {Object|null} {db: {...}} or null if nothing is saved
+*/
 njwsqlService.prototype.storageGet = function(){
 	///////////////////////////////
+	const cfg = this._cfg.storage;
+	///////////////////////////////
+	if( cfg.type==='handle' ){
+		return cfg.get( this._cfg.name ) || null;
+	}
+	///////////////////////////////
 	try {
-		return JSON.parse( localStorage.getItem( this._cfg.name ) );
+		return JSON.parse( this.storageWeb( cfg.mode ).getItem( this._cfg.name ) );
 	} catch( err ){
 		return null;
 	}
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Writes the data in the storage.
+ * @param {Object} obj {db: {...}}
+*/
 njwsqlService.prototype.storageSet = function( obj ){
 	///////////////////////////////
+	const cfg = this._cfg.storage;
+	///////////////////////////////
+	if( cfg.type==='handle' ){
+		cfg.set( this._cfg.name, obj );
+		return;
+	}
+	///////////////////////////////
+	let saved = true;
 	try {
-		localStorage.setItem( this._cfg.name, JSON.stringify(obj) );
-	} catch( err ){}
+		this.storageWeb( cfg.mode ).setItem( this._cfg.name, JSON.stringify(obj) );
+	} catch( err ){
+		saved = false;
+	}
+	///////////////////////////////
+	if( saved===false ){
+		/////////////////////////////// Storage "#0#" is full: the changes are only in memory!
+		this.throwError('storageSet', 'JS-004022', [cfg.mode + 'Storage']);
+	}
 	///////////////////////////////
 };
 /////////////////////////////////////////////////////////////////////////////////////////////
+/**
+ * Removes the saved data from the storage (reset).
+*/
 njwsqlService.prototype.storageRemove = function(){
 	///////////////////////////////
+	const cfg = this._cfg.storage;
+	///////////////////////////////
+	if( cfg.type==='handle' ){
+		cfg.remove( this._cfg.name );
+		return;
+	}
+	///////////////////////////////
 	try {
-		localStorage.removeItem( this._cfg.name );
+		this.storageWeb( cfg.mode ).removeItem( this._cfg.name );
 	} catch( err ){}
 	///////////////////////////////
 };

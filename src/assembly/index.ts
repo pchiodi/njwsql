@@ -567,8 +567,8 @@ function runInsert( json:JsonReader ):void{
 		}
 		ids[i] = id;
 	}
-	/////////////////////////////// write (columns not given are empty)
-	const empty = Val.ofStr('');
+	/////////////////////////////// write (columns not given are NULL, as in set() and in SQL)
+	const empty = new Val();
 	for( let i=0; i<nr; i++ ){
 		const cis = rowCis[i];
 		const vals = rowVals[i];

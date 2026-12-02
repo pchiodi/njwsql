@@ -185,8 +185,8 @@
 					</p>
 					<textarea class="code">
 						$JDB.set({
-							name: 'library',          // localStorage key, when storage is on
-							storage: false,           // true: changes are saved in localStorage and reloaded by set()
+							name: 'library',          // storage key: 'njwsqlService-library'
+							storage: false,           // or { type: 'web', mode: 'local' | 'session' } or { type: 'handle', get, set, remove }
 							reset: false,             // true: drops all the tables (and the saved copy) before loading
 							formatDate: { from: { date: 'd/m/Y', dateTime: 'd/m/Y H:i' } },
 							debug: false,             // true: logs the measures in the console. A function: receives them

@@ -119,8 +119,13 @@
 
 						<!-- Query object -->
 						<tr>
+							<td>JS-004009</td>
+							<td rowspan="5">The query object</td>
+							<td>Query type "…" is not valid: the only type allowed is "object"!</td>
+							<td><code>query()</code> with something that is not an object: an SQL string (<code>query('SELECT * FROM book')</code>), <code>null</code>, nothing, a number or an array</td>
+						</tr>
+						<tr>
 							<td>JS-004010</td>
-							<td rowspan="4">The query object</td>
 							<td>Query key "…" is not a valid parameter!</td>
 							<td>a key that <code>query()</code> does not know: <code>sort: 'year'</code> instead of <code>order</code></td>
 						</tr>
@@ -138,6 +143,24 @@
 							<td>JS-004013</td>
 							<td>Missing parameter "…" required by command "…"!</td>
 							<td>a required key is missing: a <code>select</code> without <code>select</code>, an <code>update</code> without <code>data</code></td>
+						</tr>
+
+						<!-- Storage -->
+						<tr>
+							<td>JS-004020</td>
+							<td rowspan="3">Storage: set(), insert, update, delete</td>
+							<td>Storage option "…" is not valid!</td>
+							<td>a <code>storage</code> of <code>set()</code> that is not <code>false</code> or an object with a valid <code>type</code>: <code>storage: true</code>, a missing or unknown <code>type</code>, a <code>mode</code> other than <code>'local'</code> / <code>'session'</code>, a <code>handle</code> without one of the functions <code>get</code>, <code>set</code>, <code>remove</code></td>
+						</tr>
+						<tr>
+							<td>JS-004021</td>
+							<td>Storage "…" is not available in this environment!</td>
+							<td><code>type: 'web'</code> where <code>localStorage</code> / <code>sessionStorage</code> do not exist (Node) or are blocked by the browser. In Node use <code>type: 'handle'</code></td>
+						</tr>
+						<tr>
+							<td>JS-004022</td>
+							<td>Storage "…" is full: the changes are only in memory!</td>
+							<td><code>type: 'web'</code>: the browser refused to save the data, usually because the storage quota (about 5 MB) is full. The change of the query is done in memory but not saved</td>
 						</tr>
 
 						<!-- FROM -->

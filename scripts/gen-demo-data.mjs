@@ -207,7 +207,7 @@ const examplesData = {
 
 	'name': 'demo-library',
 	//'reset': true,
-	//'storage': true,
+	//'storage': {'type': 'web', 'mode': 'local'},
 
 	'formatDate': {
 		'from': {

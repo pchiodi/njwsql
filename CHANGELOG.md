@@ -21,8 +21,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   of the table without `where`), also on more tables joined as in a select, with `data` grouped by table
   (`{ loan: { fine: 0 }, book: { price: 10 } }`). A row found more than once by the join is written once, the
   `NULL` side of a `LEFT JOIN` is not written.
+- `skills/njwsql/`: an Agent Skill for AI assistants (`SKILL.md` and references on queries, MySQL differences and
+  error codes), included in the npm package. `npm test` checks that it cites only existing error codes and
+  lists all of them with their message.
+- `llms.txt`: a short summary of the project for AI tools.
+- `package.json`: `files` publishes only `dist/`, `skills/` and `llms.txt` (with README and LICENSE).
+- `storage: { type: 'web', mode: 'session' }`: the tables can be saved in `sessionStorage`.
+- `storage: { type: 'handle', get, set, remove }`: the tables are saved by functions of the user, called
+  synchronously with the storage key (a file in Node, IndexedDB, a server…).
 
 ### Changed
+
+- **Breaking:** `storage` is `false` or an object with a `type`: `storage: true` becomes
+  `storage: { type: 'web', mode: 'local' }`. `set()` checks it at once: a wrong option throws `JS-004020`, a Web
+  Storage that does not exist (Node) `JS-004021`. Before `storage: true` in Node did nothing.
+- When the browser refuses to save the tables (quota full) the query throws `JS-004022`; before the error was
+  ignored and the data was not saved.
 
 - **Breaking:** `set()` checks and converts the values to the type of their column, as `insert` does: numbers
   in a `string` column become text, numeric text in an `int` / `number` column becomes a number, dates are written
@@ -64,6 +78,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Statistics: `query group by`, `result order` and `result limit` are recorded only when the query has
   `groupBy`, `order` and `limit`. Before they were recorded also without those clauses.
 - The message of `JS-004150` says "a string in quotes": single quotes are accepted too.
+
+### Fixed
+
+- `insert`: the columns not given are `NULL`, as in `set()` and in SQL. Before they were the empty string `''` in
+  every column type, so in a numeric column `year < 2015` found the row (`''` compared as `0`) and
+  `year IS NULL` did not. In text and date columns a row inserted without the value is now found by `IS NULL`,
+  no longer by `= ""`.
+- `query()` with something that is not an object throws `JS-004009`. Before `null` or no argument threw a generic
+  `TypeError`, an SQL string threw `JS-004010` (key "0") and an array or a number `JS-004012`.
 
 ## [0.3.0] - 2026-11-28
 

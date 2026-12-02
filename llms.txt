@@ -1,0 +1,27 @@
+# NJWsql
+
+> SQL queries on JSON data, like a MySQL database in memory. Client and server, powered by WebAssembly.
+> npm package `njwsql`, class `njwsqlService`. One file, no dependencies, synchronous API, browser and Node.
+
+A query is a JavaScript object, not an SQL string:
+`$JDB.query({ command: 'select', select: 'title, COUNT(*) AS n', from: 'book', where: 'year >= 2010', groupBy: 'title', order: 'n DESC', limit: 10 })`
+returns `{ command: 'select', rows: [...] }`. Tables are loaded with `$JDB.set({ db: { table: { column: { id: { type: 'primary' } }, data: [...] } } })`.
+Strings in `where` go in quotes, every function needs `AS alias`, aggregates are filtered with `having`.
+
+## Docs
+
+- [README](README.md): setup, set(), storage, query(), commands, supported syntax, debug, performance
+- [MySQL compatibility](docs/mysql-compatibility.md): every MySQL feature with its status in NJWsql
+- [Internals](docs/internals.md): architecture of the wrapper and of the WebAssembly engine
+
+## AI skill
+
+- [skills/njwsql/SKILL.md](skills/njwsql/SKILL.md): instructions for AI assistants writing code with NJWsql
+- [Query reference](skills/njwsql/reference/query.md): clauses, operators, functions, insert / update / delete
+- [MySQL differences](skills/njwsql/reference/mysql-differences.md): how to port SQL, workarounds
+- [Error codes](skills/njwsql/reference/errors.md): every JS- code with cause and fix
+
+## Optional
+
+- [Changelog](CHANGELOG.md)
+- [Examples](examples/index.html): interactive demo on a library database

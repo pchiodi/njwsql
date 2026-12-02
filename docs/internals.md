@@ -8,7 +8,7 @@ pure-JavaScript implementation (the reference, not included in this repository),
 ```
 src/njwsql.js         JavaScript wrapper (the public API)
   ├─ validates the query object, checks and normalizes values on insert/update, formats dates
-  ├─ storage (localStorage), error messages, statistics and debug logs
+  ├─ storage (localStorage, sessionStorage or the user's functions), error messages, statistics and debug logs
   └─ talks to the module with JSON documents (UTF-8) through shared memory buffers
 src/assembly/       engine, compiled to dist/njwsql.wasm
   value.ts      values and comparisons with JavaScript semantics (==, <, >)
