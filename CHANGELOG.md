@@ -2,9 +2,15 @@
 
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/): until version 1.0.0 the API may still change.
+[Semantic Versioning](https://semver.org/): from version 1.0.0 a change that breaks the API needs a new major
+version.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-02
+
+First stable release: the API (`set()`, `query()`, `export()`, `reset()`, `debugStats()`, `debugTable()`, the query
+object and its results, the error codes) follows Semantic Versioning from now on.
 
 ### Added
 
@@ -200,7 +206,8 @@ First public release.
 - Interactive demo (`index.html`) on a sample library database.
 - Error messages with a code (`JS-0040xx`) for every invalid query.
 
-[Unreleased]: https://github.com/pchiodi/njwsql/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/pchiodi/njwsql/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/pchiodi/njwsql/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/pchiodi/njwsql/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/pchiodi/njwsql/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/pchiodi/njwsql/releases/tag/v0.1.0
