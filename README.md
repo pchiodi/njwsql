@@ -105,6 +105,27 @@ npm run serve      # http://127.0.0.1:8000/examples/
 
 ## Getting started
 
+### Installation
+
+With npm, for Node and for bundlers:
+
+```sh
+npm install njwsql
+```
+
+In the browser, without installing anything, from a CDN (`@1` follows the latest 1.x version; write the full
+version, e.g. `@1.0.0`, to pin it):
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/njwsql@1/dist/njwsql.min.js"></script>
+<!-- or: https://unpkg.com/njwsql@1/dist/njwsql.min.js -->
+```
+
+Or download `dist/njwsql.min.js` from the [releases](https://github.com/pchiodi/njwsql/releases) and serve it with
+your pages.
+
+### First query
+
 ```html
 <script src="dist/njwsql.min.js"></script>
 <script>
