@@ -1,7 +1,6 @@
 {
   "name": "njwsql",
   "version": "1.0.0",
-  "private": true,
   "description": "SQL queries on JSON data, like a MySQL database in memory. Client and server, powered by WebAssembly",
   "license": "MPL-2.0",
   "author": "Paolo Chiodi (https://github.com/pchiodi)",
